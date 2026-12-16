@@ -1,0 +1,97 @@
+erDiagram
+    Department ||--o{ Doctor : "has"
+    Patient ||--o{ Appointment : "books"
+    Doctor ||--o{ Appointment : "sees"
+    Patient ||--o{ Admission : "is admitted"
+    Doctor ||--o{ Admission : "treats"
+    Nurse ||--o{ Admission : "cares for"
+    Room ||--o{ Admission : "holds"
+    Patient ||--o{ Prescription : "receives"
+    Doctor ||--o{ Prescription : "writes"
+    Medicine ||--o{ Prescription : "listed in"
+    Patient ||--o{ Bill : "is billed"
+    Admission ||--o{ Bill : "billed for"
+    Appointment ||--o{ Bill : "billed for"
+    Bill ||--o{ Payment : "paid by"
+    Cashier ||--o{ Payment : "collects"
+
+    Patient { int Patient_ID PK
+        int User_ID FK
+        string Name
+        int Age
+        string Gender
+        string Phone
+        string Address }
+    Doctor { int Doctor_ID PK
+        int Department_ID FK
+        string Name
+        string Specialization
+        string Phone
+        int Salary }
+    Department { int Department_ID PK
+        string Department_Name
+        string Location }
+    Appointment { int Appointment_ID PK
+        int Patient_ID FK
+        int Doctor_ID FK
+        date Appointment_Date
+        time Appointment_Time
+        string Status }
+    Room { int Room_ID PK
+        string Room_Number
+        string Room_Type
+        string Availability_Status }
+    Admission { int Admission_ID PK
+        int Patient_ID FK
+        int Doctor_ID FK
+        int Nurse_ID FK
+        int Room_ID FK
+        date Admission_Date
+        date Discharge_Date }
+    Prescription { int Prescription_ID PK
+        int Patient_ID FK
+        int Doctor_ID FK
+        int Medicine_ID FK
+        string Medicine_Name
+        string Dosage
+        string Instructions
+        date Prescription_Date }
+    Bill { int Bill_ID PK
+        int Patient_ID FK
+        int Admission_ID FK
+        int Appointment_ID FK
+        int Total_Amount
+        date Bill_Date }
+    Payment { int Payment_ID PK
+        int Bill_ID FK
+        int Cashier_ID FK
+        int Amount_Paid
+        date Payment_Date
+        string Payment_Method
+        string Payment_Status }
+    Nurse { int Nurse_ID PK
+        string Name
+        string Phone
+        string Gender
+        int Salary }
+    Medicine { int Medicine_ID PK
+        string Medicine_Name
+        int Price
+        int Stock_Quantity
+        date Expiry_Date }
+    Admin { int Admin_ID PK
+        string Name
+        string Phone
+        string Email
+        string Username
+        string Password }
+    Staff { int Staff_ID PK
+        string Name
+        string Phone
+        string Job_Role
+        int Salary }
+    Cashier { int Cashier_ID PK
+        string Name
+        string Phone
+        string Email
+        int Salary }
