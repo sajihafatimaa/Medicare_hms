@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login | MediCare</title>
+  <link rel="icon" href="../images/logo.svg">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/login.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="brand">
+    <span class="circle one"></span><span class="circle two"></span>
+    <a class="logo" href="../index.html"><img src="../images/logo.svg" alt="">MediCare</a>
+    <div>
+      <h1>Care, organised.</h1>
+      <p>Sign in with your MediCare email and password to open your portal automatically.</p>
+      <ul>
+        <li class="c-blue">Appointments, bills and prescriptions</li>
+        <li class="c-teal">Clinical consultations and care records</li>
+        <li class="c-orange">Hospital administration and billing</li>
+        <li class="c-purple">Secure role-based access</li>
+      </ul>
+    </div>
+    <a class="back" href="../index.html">&lsaquo; Back to home</a>
+  </div>
+
+  <div class="side">
+    <p class="forgot" id="notice" role="status">Please sign in with your email and password.</p>
+    <form class="card login-card" id="login-form">
+      <h2>Sign in</h2>
+      <p class="sub">Enter your MediCare account credentials</p>
+
+      <label class="field">Email address
+        <input id="email" name="email" type="email" placeholder="example@gmail.com" required autocomplete="email">
+        <span class="error-text">Enter a valid email address</span>
+      </label>
+
+      <div class="field password">
+        <label class="field" for="password">Password</label>
+        <span class="password">
+          <input class="secret" id="password" name="password" type="password" required autocomplete="current-password">
+          <input type="checkbox" id="show" aria-label="Show password">
+          <label class="eye" for="show" title="Show or hide password"><img src="../images/eye.svg" alt=""></label>
+        </span>
+      </div>
+
+      <div class="row">
+        <label><input type="checkbox" checked> Remember me</label>
+        <a href="forgot-password.html"><b>Forgot password?</b></a>
+      </div>
+
+      <button class="btn btn-block" type="submit">Login</button>
+
+      <div class="secure">
+        <p>New patient? <a href="patient-register.html"><b>Create a patient account</b></a></p>
+      </div>
+    </form>
+  </div>
+</div>
+<script src="../js/api.js"></script>
+<script src="../js/password-toggle.js"></script>
+<script>
+(function () {
+  const api = window.MediCareAPI;
+  const form = document.getElementById("login-form");
+  const notice = document.getElementById("notice");
+
+  function showNotice(message, isError = false) {
+    notice.textContent = message;
+    notice.style.display = "block";
+    notice.style.background = isError ? "#fff0f0" : "#e3ecfd";
+    notice.style.color = isError ? "#9b2525" : "#173d73";
+    notice.setAttribute("role", isError ? "alert" : "status");
+  }
+
+  if (new URLSearchParams(location.search).has("expired")) {
+    showNotice("Your session expired. Please sign in again.", true);
+  } else if (api && api.isLoggedIn()) {
+    api.currentUser({ noRedirect: true }).then(user => {
+      if (user && user.role) {
+        location.replace(api.dashboardPathForRole(user.role, true));
+      }
+    }).catch(() => {
+      api.clearSession();
+    });
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const email = form.elements.email.value.trim().toLowerCase();
+    const password = form.elements.password.value;
+    if (!email || !password) {
+      showNotice("Please enter your email address and password.", true);
+      return;
+    }
+
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Signing in…";
+    showNotice("Signing in to MediCare…", false);
+
+    try {
+      const result = await api.login(email, password);
+      const dest = api.dashboardPathForRole(result.role, true);
+      if (!result.role || dest.endsWith("login.html")) {
+        api.clearSession();
+        throw new Error("Your account does not have a valid portal role.");
+      }
+      location.replace(dest);
+    } catch (error) {
+      showNotice(error.message || "Invalid email or password.", true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Login";
+    }
+  });
+}());
+</script>
+</body>
+</html>

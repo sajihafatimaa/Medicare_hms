@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Patient registration | MediCare</title>
+  <link rel="icon" href="../images/logo.svg">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/login.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="brand">
+    <span class="circle one"></span><span class="circle two"></span>
+    <a class="logo" href="../index.html"><img src="../images/logo.svg" alt="">MediCare</a>
+    <div>
+      <h1>Patient Portal.</h1>
+      <p>Register as a MediCare patient to track your appointment status, bills, and prescriptions.</p>
+      <ul>
+        <li class="c-blue">Check appointment approval status</li>
+        <li class="c-orange">View your hospital bills and balances</li>
+        <li class="c-teal">Access your prescribed medicines</li>
+      </ul>
+    </div>
+    <a class="back" href="../index.html">&lsaquo; Back to home</a>
+  </div>
+
+  <div class="side">
+    <p class="forgot" id="reg-notice" role="status"></p>
+    <form class="card login-card" id="register-form">
+      <h2>Patient registration</h2>
+      <p class="sub">Create your patient portal account</p>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+        <label class="field">First name
+          <input id="first_name" name="first_name" type="text" required placeholder="Ahmed">
+        </label>
+        <label class="field">Last name
+          <input id="last_name" name="last_name" type="text" placeholder="Raza">
+        </label>
+      </div>
+
+      <label class="field">Email address
+        <input id="email" name="email" type="email" required placeholder="example@gmail.com" autocomplete="email">
+      </label>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+        <label class="field">Phone number
+          <input id="phone" name="phone" type="tel" required placeholder="0300-1234567">
+        </label>
+        <label class="field">Gender
+          <select id="gender" name="gender" required>
+            <option value="">Choose...</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+        <label class="field">Date of birth (optional)
+          <input id="date_of_birth" name="date_of_birth" type="date">
+        </label>
+        <label class="field">Blood group (optional)
+          <select id="blood_group" name="blood_group">
+            <option value="">Unknown / Optional</option>
+            <option value="A+">A+</option><option value="A-">A-</option>
+            <option value="B+">B+</option><option value="B-">B-</option>
+            <option value="AB+">AB+</option><option value="AB-">AB-</option>
+            <option value="O+">O+</option><option value="O-">O-</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="field">
+        <label class="field" for="password" style="margin-bottom:0">Password</label>
+        <span class="password">
+          <input class="secret" id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+          <input type="checkbox" id="show-password" aria-label="Show password">
+          <label class="eye" for="show-password" title="Show or hide password"><img src="../images/eye.svg" alt=""></label>
+        </span>
+        <span style="display:block;color:#6b7589;font-size:12px;text-transform:none;font-weight:400;margin-top:4px">
+          Minimum 8 characters with uppercase, lowercase, digit, and special character.
+        </span>
+      </div>
+
+      <div class="field">
+        <label class="field" for="confirm_password" style="margin-bottom:0">Confirm password</label>
+        <span class="password">
+          <input class="secret" id="confirm_password" name="confirm_password" type="password" required minlength="8" autocomplete="new-password">
+          <input type="checkbox" id="show-confirm-password" aria-label="Show password">
+          <label class="eye" for="show-confirm-password" title="Show or hide confirm password"><img src="../images/eye.svg" alt=""></label>
+        </span>
+      </div>
+
+      <button class="btn btn-block" type="submit">Create patient account</button>
+
+      <div class="secure">
+        <p>Already have an account? <a href="login.html"><b>Sign in</b></a></p>
+        <p>Already visited MediCare? Ask hospital administration to link your existing patient record.</p>
+      </div>
+    </form>
+  </div>
+</div>
+<script src="../js/api.js"></script>
+<script src="../js/password-toggle.js"></script>
+<script>
+(function () {
+  const api = window.MediCareAPI;
+  const form = document.getElementById("register-form");
+  const notice = document.getElementById("reg-notice");
+  const dob = document.getElementById("date_of_birth");
+  if (dob) {
+    const today = new Date();
+    dob.max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  }
+
+  function showNotice(message, isError = false) {
+    notice.textContent = message;
+    notice.style.display = "block";
+    notice.style.background = isError ? "#fff0f0" : "#e3ecfd";
+    notice.style.color = isError ? "#9b2525" : "#173d73";
+    notice.setAttribute("role", isError ? "alert" : "status");
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const password = form.elements.password.value;
+    const confirmPassword = form.elements.confirm_password.value;
+    const pwdError = api.validatePasswordStrength(password, confirmPassword);
+    if (pwdError) {
+      showNotice(pwdError, true);
+      return;
+    }
+
+    const payload = {
+      first_name: form.elements.first_name.value.trim(),
+      last_name: form.elements.last_name.value.trim(),
+      email: form.elements.email.value.trim().toLowerCase(),
+      phone: form.elements.phone.value.trim(),
+      gender: form.elements.gender.value,
+      blood_group: form.elements.blood_group.value,
+      password,
+      confirm_password: confirmPassword,
+    };
+    if (form.elements.date_of_birth.value) {
+      payload.date_of_birth = form.elements.date_of_birth.value;
+    }
+
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Creating account…";
+    showNotice("Creating your patient account…", false);
+
+    try {
+      await api.registerPatient(payload);
+      location.replace("../patient/dashboard.html");
+    } catch (error) {
+      showNotice(error.message || "Could not create account.", true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Create patient account";
+    }
+  });
+}());
+</script>
+</body>
+</html>

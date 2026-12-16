@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book appointment | MediCare</title>
+  <link rel="icon" href="../images/logo.svg">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/home.css">
+</head>
+<body>
+<div class="utility">
+  <div class="wrap"><span>Emergency: +92 300 0000100 &nbsp; | &nbsp; Open 24 hours</span><span>OPD: Mon-Sat 08:00 - 20:00</span></div>
+</div>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="../index.html"><img src="../images/logo.svg" alt="">MediCare</a>
+    <nav class="menu">
+      <a href="../index.html">Home</a>
+      <a href="departments.html">Departments</a>
+      <a href="our-doctors.html">Doctors</a>
+      <a href="book-appointment.html" class="active">Appointments</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+    <div class="nav-buttons">
+      <a class="btn btn-outline" href="login.html">Login</a>
+      <a class="btn" href="book-appointment.html">Book appointment</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap page"><div class="narrow">
+  <h1>Book an appointment</h1>
+  <p>Select a department, doctor, date, and available time slot.</p>
+
+  <form class="card" id="public-booking-form">
+    <p id="booking-auth-banner" class="notice" hidden></p>
+    <p id="booking-feedback" role="alert" style="display:none;padding:10px 14px;border-radius:8px;margin-bottom:14px"></p>
+
+    <div class="two">
+      <label class="field">Department
+        <select id="appointment-department" name="department">
+          <option value="">All departments</option>
+        </select>
+      </label>
+
+      <label class="field">Doctor
+        <select id="appointment-doctor" name="doctor" required>
+          <option value="">Loading doctors…</option>
+        </select>
+        <span class="fee-notice" id="doctor-consultation-fee" role="status">Choose a doctor to see the consultation fee.</span>
+      </label>
+
+      <label class="field">Appointment date
+        <input id="appointment-date" name="appointment_date" type="date" required>
+      </label>
+
+      <label class="field">Available time slot
+        <select id="appointment-time" name="appointment_time" required>
+          <option value="">Choose doctor &amp; date first</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="guest-patient-fields" class="two">
+      <label class="field">Your full name
+        <input type="text" name="patient_name" placeholder="Ahmed Raza">
+      </label>
+
+      <label class="field">Phone number
+        <input type="tel" name="phone" placeholder="0300-1234567">
+      </label>
+
+      <label class="field">Email (optional)
+        <input type="email" name="email" placeholder="example@gmail.com">
+      </label>
+
+      <label class="field">Gender
+        <select name="gender">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="field">Reason for visit (optional)
+      <textarea name="reason" rows="2" placeholder="Briefly describe your symptoms or check-up reason"></textarea>
+    </label>
+
+    <button class="btn btn-block" type="submit">Confirm appointment</button>
+  </form>
+</div></div>
+
+<div class="modal" id="done">
+  <a class="modal-bg" href="#_" aria-label="Close"></a>
+  <div class="modal-box confirm">
+    <h2>Appointment request submitted</h2>
+    <p id="booking-confirmation-text">Your appointment request is pending.</p>
+    <div class="modal-actions">
+      <a class="btn btn-outline" href="#_">Book another</a>
+      <a class="btn" href="../index.html">Home</a>
+    </div>
+  </div>
+</div>
+
+<footer id="contact">
+  <div class="wrap">
+    <div>
+      <div class="logo"><img src="../images/logo.svg" alt="">MediCare</div>
+      <p>Modern hospital care, organised.</p>
+    </div>
+    <div>
+      <h4>Quick links</h4>
+      <ul>
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="departments.html">Departments</a></li>
+        <li><a href="our-doctors.html">Doctors</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Patients &amp; Portal</h4>
+      <ul>
+        <li><a href="book-appointment.html">Book appointment</a></li>
+        <li><a href="login.html">Portal login</a></li>
+        <li><a href="patient-register.html">Patient registration</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Contact</h4>
+      <ul>
+        <li><a href="contact.html">Contact form</a></li>
+        <li><a href="tel:+923000000100">+92 300 0000100</a></li>
+        <li><a href="mailto:care@medicare.example">care@medicare.example</a></li>
+        <li>Jail Road, Lahore</li>
+      </ul>
+    </div>
+    <p class="copy">Copyright 2026 MediCare. All rights reserved.</p>
+  </div>
+</footer>
+<script src="../js/api.js"></script><script src="../js/public-doctors.js"></script>
+</body>
+</html>

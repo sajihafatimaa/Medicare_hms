@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact us | MediCare</title>
+  <link rel="icon" href="../images/logo.svg">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/home.css">
+</head>
+<body>
+<div class="utility">
+  <div class="wrap"><span>Emergency: +92 300 0000100 &nbsp; | &nbsp; Open 24 hours</span><span>OPD: Mon-Sat 08:00 - 20:00</span></div>
+</div>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="../index.html"><img src="../images/logo.svg" alt="">MediCare</a>
+    <nav class="menu">
+      <a href="../index.html">Home</a>
+      <a href="departments.html">Departments</a>
+      <a href="our-doctors.html">Doctors</a>
+      <a href="book-appointment.html">Appointments</a>
+      <a href="contact.html" class="active">Contact</a>
+    </nav>
+    <div class="nav-buttons">
+      <a class="btn btn-outline" href="login.html">Login</a>
+      <a class="btn" href="book-appointment.html">Book appointment</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap page">
+  <div class="narrow">
+    <h1>Contact MediCare</h1>
+    <p>Send a message to our hospital administration team and we will respond promptly.</p>
+
+    <div class="card" style="margin-bottom:22px">
+      <h2 style="margin-bottom:10px">Hospital desk</h2>
+      <p><strong>Address:</strong> Jail Road, Lahore</p>
+      <p><strong>Emergency &amp; Reception:</strong> <a href="tel:+923000000100">+92 300 0000100</a></p>
+      <p><strong>Email:</strong> <a href="mailto:care@medicare.example">care@medicare.example</a></p>
+      <p><strong>OPD Hours:</strong> Mon–Sat, 08:00 – 20:00 (Emergency open 24/7)</p>
+    </div>
+
+    <form class="card" id="contact-form">
+      <h2 style="margin-bottom:14px">Send us a message</h2>
+      <p id="contact-feedback" role="status" style="display:none;padding:10px 14px;border-radius:8px;margin-bottom:14px"></p>
+
+      <div class="two">
+        <label class="field">Your name
+          <input type="text" name="name" required placeholder="Ayesha Khan">
+        </label>
+        <label class="field">Email address
+          <input type="email" name="email" required placeholder="example@gmail.com">
+        </label>
+      </div>
+
+      <div class="two">
+        <label class="field">Phone (optional)
+          <input type="tel" name="phone" placeholder="0300-1234567">
+        </label>
+        <label class="field">Subject (optional)
+          <input type="text" name="subject" placeholder="Billing inquiry / Appointment help">
+        </label>
+      </div>
+
+      <label class="field">Message
+        <textarea name="message" rows="4" required minlength="5" placeholder="How can we help you?"></textarea>
+      </label>
+
+      <button class="btn btn-block" type="submit">Send message</button>
+    </form>
+  </div>
+</div>
+
+<footer id="contact">
+  <div class="wrap">
+    <div>
+      <div class="logo"><img src="../images/logo.svg" alt="">MediCare</div>
+      <p>Modern hospital care, organised.</p>
+    </div>
+    <div>
+      <h4>Quick links</h4>
+      <ul>
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="departments.html">Departments</a></li>
+        <li><a href="our-doctors.html">Doctors</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Patients &amp; Portal</h4>
+      <ul>
+        <li><a href="book-appointment.html">Book appointment</a></li>
+        <li><a href="login.html">Portal login</a></li>
+        <li><a href="patient-register.html">Patient registration</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Contact</h4>
+      <ul>
+        <li><a href="contact.html">Contact form</a></li>
+        <li><a href="tel:+923000000100">+92 300 0000100</a></li>
+        <li><a href="mailto:care@medicare.example">care@medicare.example</a></li>
+        <li>Jail Road, Lahore</li>
+      </ul>
+    </div>
+    <p class="copy">Copyright 2026 MediCare. All rights reserved.</p>
+  </div>
+</footer>
+<script src="../js/api.js"></script>
+<script>
+(function () {
+  const api = window.MediCareAPI;
+  const form = document.getElementById("contact-form");
+  const feedback = document.getElementById("contact-feedback");
+
+  function showMsg(text, isError) {
+    feedback.textContent = text;
+    feedback.style.display = "block";
+    feedback.style.background = isError ? "#fff0f0" : "#e0f2e8";
+    feedback.style.color = isError ? "#9b2525" : "#155724";
+    feedback.setAttribute("role", isError ? "alert" : "status");
+  }
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.textContent = "Sending…";
+    feedback.style.display = "none";
+
+    try {
+      const res = await api.post("/public/contact/", {
+        name: form.elements.name.value.trim(),
+        email: form.elements.email.value.trim().toLowerCase(),
+        phone: form.elements.phone.value.trim(),
+        subject: form.elements.subject.value.trim(),
+        message: form.elements.message.value.trim(),
+      }, { skipAuth: true });
+      form.reset();
+      showMsg((res && res.data && res.data.message) || "Message sent successfully.", false);
+    } catch (error) {
+      showMsg(error.message || "Could not send message. Please try again.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Send message";
+    }
+  });
+}());
+</script>
+</body>
+</html>

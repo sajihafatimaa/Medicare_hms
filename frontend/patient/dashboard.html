@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Patient Terminal | MediCare</title>
+  <link rel="icon" href="../images/logo.svg">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/portal.css">
+</head>
+<body>
+<div class="portal">
+  <input type="checkbox" class="menu-check" id="menu">
+  <label class="menu-button" for="menu">&#9776; Menu</label>
+
+  <aside class="sidebar">
+    <a class="logo" href="dashboard.html"><img src="../images/logo.svg" alt=""><span>MediCare<small>Patient Terminal</small></span></a>
+    <nav id="patient-tabs">
+      <a class="c-blue active" href="#appointments" data-tab="appointments">Appointment Status<span class="count" id="count-appointments" hidden>0</span></a>
+      <a class="c-orange" href="#bills" data-tab="bills">Bills<span class="count" id="count-bills" hidden>0</span></a>
+      <a class="c-teal" href="#prescriptions" data-tab="prescriptions">Prescriptions<span class="count" id="count-prescriptions" hidden>0</span></a>
+    </nav>
+    <div class="side-foot">
+      <p><span class="dot"></span>Patient Portal</p>
+      <a href="#" id="logout">Log out</a>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div class="title">
+        <h1 id="patient-greeting">Patient Terminal</h1>
+        <p id="patient-code-label">Loading patient details…</p>
+      </div>
+      <div class="user">
+        <div class="avatar" id="patient-avatar">PT</div>
+        <div>
+          <strong id="patient-name">Patient</strong>
+          <span id="patient-id-badge">ID: —</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <p id="patient-status" role="status"></p>
+
+      <section class="card" id="section-appointments" data-panel="appointments">
+        <div class="head" style="margin-top:0">
+          <h2>Appointment Status</h2>
+          <a class="btn btn-outline" href="../pages/book-appointment.html">Book new appointment</a>
+        </div>
+        <p data-section-status role="status"></p>
+        <div class="table-wrap c-blue"><table></table></div>
+        <div class="empty" data-empty hidden>
+          <img src="../images/empty.svg" alt="">
+          <h3>No appointments yet</h3>
+          <p>You have no appointment records on file.</p>
+        </div>
+        <div class="head" data-pager></div>
+      </section>
+
+      <section class="card" id="section-bills" data-panel="bills" hidden>
+        <div class="head" style="margin-top:0">
+          <h2>Bills</h2>
+        </div>
+        <p data-section-status role="status"></p>
+        <div class="table-wrap c-orange"><table></table></div>
+        <div class="empty" data-empty hidden>
+          <img src="../images/empty.svg" alt="">
+          <h3>No bills yet</h3>
+          <p>You have no billing records on file.</p>
+        </div>
+        <div class="head" data-pager></div>
+      </section>
+
+      <section class="card" id="section-prescriptions" data-panel="prescriptions" hidden>
+        <div class="head" style="margin-top:0">
+          <h2>Prescriptions</h2>
+        </div>
+        <p data-section-status role="status"></p>
+        <div class="table-wrap c-teal"><table></table></div>
+        <div class="empty" data-empty hidden>
+          <img src="../images/empty.svg" alt="">
+          <h3>No prescriptions yet</h3>
+          <p>You have no prescriptions on file.</p>
+        </div>
+        <div class="head" data-pager></div>
+      </section>
+    </div>
+
+    <p class="synced">MediCare Patient Terminal</p>
+  </main>
+</div>
+<script src="../js/api.js"></script>
+<script src="../js/patient.js"></script>
+</body>
+</html>
