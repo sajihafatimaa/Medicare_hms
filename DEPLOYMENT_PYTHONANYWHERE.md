@@ -127,5 +127,4 @@ In the PythonAnywhere **Web** tab:
    - `https://yourusername.pythonanywhere.com/` -> Public Home page
    - `https://yourusername.pythonanywhere.com/pages/login.html` -> Unified Email Login (Admin, Doctor, Patient)
    - `https://yourusername.pythonanywhere.com/pages/patient-register.html` -> Patient Self-Registration
-   - `https://yourusername.pythonanywhere.com/pages/book-appointment.html` -> Real-Time Slot Booking
    - `https://yourusername.pythonanywhere.com/pages/contact.html` -> Contact Form

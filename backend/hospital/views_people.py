@@ -10,8 +10,9 @@ from rest_framework.authtoken.models import Token
 from accounts.serializers import generate_unique_username
 
 from .models import Doctor, Nurse, Patient, Staff, log_activity
-from .serializers import (CashierSerializer, DoctorSerializer, NurseSerializer,
-                          PatientLinkAccountSerializer, PatientSerializer, StaffSerializer)
+from .serializers import (AdminUserSerializer, CashierSerializer, DoctorSerializer,
+                          NurseSerializer, PatientLinkAccountSerializer, PatientSerializer,
+                          StaffSerializer)
 from .views_base import HospitalModelViewSet
 
 
@@ -71,6 +72,20 @@ class PatientViewSet(HospitalModelViewSet):
 
         self.log('Updated', patient, f' ({action_label}: {email})')
         return Response(self.get_serializer(patient).data)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        linked_user = instance.user
+        label, pk = str(instance), instance.pk
+        instance.delete()
+        if (
+            linked_user is not None
+            and not linked_user.is_superuser
+            and not linked_user.groups.filter(name='Doctor').exists()
+        ):
+            Token.objects.filter(user=linked_user).delete()
+            linked_user.delete()
+        log_activity(self.request.user, 'Deleted', 'Patient', pk, f'Patient "{label}" deleted')
 
     @action(detail=True, methods=['post'], url_path='toggle-account')
     @transaction.atomic
@@ -152,3 +167,24 @@ class CashierViewSet(HospitalModelViewSet):
     def perform_create(self, serializer):
         obj = serializer.save(role='Cashier')
         self.log('Created', obj)
+
+
+class AdminUserViewSet(HospitalModelViewSet):
+    """Manage administrator (superuser) accounts."""
+    queryset = User.objects.filter(is_superuser=True).select_related('admin_profile').order_by('id')
+    serializer_class = AdminUserSerializer
+    entity_name = 'Admin'
+    search_fields = ['username', 'first_name', 'last_name', 'email', 'admin_profile__phone']
+    ordering_fields = ['id', 'first_name', 'email']
+    filter_params = {'is_active': 'is_active'}
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.pk == self.request.user.pk:
+            raise ValidationError({'detail': 'You cannot delete your own administrator account.'})
+        if instance.is_active and User.objects.filter(is_superuser=True, is_active=True).exclude(pk=instance.pk).count() == 0:
+            raise ValidationError({'detail': 'Cannot delete the last active administrator account.'})
+        label, pk = str(instance), instance.pk
+        Token.objects.filter(user=instance).delete()
+        instance.delete()
+        log_activity(self.request.user, 'Deleted', 'Admin', pk, f'Admin "{label}" deleted')

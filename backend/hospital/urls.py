@@ -5,8 +5,8 @@ from .views_billing import BillViewSet, PaymentViewSet
 from .views_clinical import (AdmissionViewSet, AppointmentViewSet, ContactMessageViewSet,
                              MedicineViewSet, PrescriptionViewSet)
 from .views_facilities import DepartmentViewSet, RoomViewSet
-from .views_people import (CashierViewSet, DoctorViewSet, NurseViewSet, PatientViewSet,
-                           StaffViewSet)
+from .views_people import (AdminUserViewSet, CashierViewSet, DoctorViewSet, NurseViewSet,
+                           PatientViewSet, StaffViewSet)
 from .views_reports import (AppointmentReportView, DashboardView, DepartmentStatsView,
                             PaymentReportView, RecentActivitiesView, RevenueReportView,
                             RoomOccupancyReportView)
@@ -26,6 +26,7 @@ router.register('medicines', MedicineViewSet, basename='medicine')
 router.register('bills', BillViewSet, basename='bill')
 router.register('payments', PaymentViewSet, basename='payment')
 router.register('contacts', ContactMessageViewSet, basename='contact')
+router.register('admins', AdminUserViewSet, basename='admin-user')
 
 urlpatterns = [
     path('dashboard/', DashboardView.as_view(), name='admin-dashboard'),

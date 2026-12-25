@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from django.contrib.auth.models import Group, User
 from django.contrib.auth.hashers import check_password
 from django.core import mail
@@ -129,6 +130,7 @@ class UnifiedEmailAuthTests(APITestCase):
 
     def test_password_reset_otp_delivery_enumeration_and_resend_cooldown(self):
         with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            before_request = timezone.now()
             existing = self.request_otp()
             unknown = self.client.post('/api/auth/password-reset/', {'email': 'nobody@example.com'}, format='json')
             self.assertEqual(existing.status_code, 200)
@@ -141,8 +143,8 @@ class UnifiedEmailAuthTests(APITestCase):
             self.assertNotEqual(first_hash, otp)
             self.assertTrue(check_password(otp, first_hash))
             self.assertEqual(challenge.failed_attempts, 0)
-            self.assertLessEqual((challenge.otp_expires_at - timezone.now()).total_seconds(), 300)
-            self.assertGreater((challenge.resend_available_at - timezone.now()).total_seconds(), 59)
+            self.assertLessEqual((challenge.otp_expires_at - before_request).total_seconds(), 310)
+            self.assertGreaterEqual((challenge.resend_available_at - before_request).total_seconds(), 59)
 
             self.assertEqual(self.request_otp().status_code, 200)
             self.assertEqual(len(mail.outbox), 1)
@@ -216,3 +218,12 @@ class UnifiedEmailAuthTests(APITestCase):
             self.assertEqual(self.client.post('/api/auth/login/', {
                 'email': 'ali@example.com', 'password': 'NewReset#4567',
             }, format='json').status_code, 200)
+
+    def test_password_reset_mail_failure_clears_cooldown_and_returns_503(self):
+        with patch('accounts.views.send_mail', side_effect=OSError('SMTP down')):
+            response = self.request_otp()
+        self.assertEqual(response.status_code, 503)
+        challenge = PasswordResetChallenge.objects.get(user=self.pat_user)
+        self.assertEqual(challenge.otp_hash, '')
+        self.assertIsNone(challenge.otp_expires_at)
+        self.assertIsNone(challenge.resend_available_at)

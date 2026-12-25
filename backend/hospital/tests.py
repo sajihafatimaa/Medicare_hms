@@ -672,3 +672,170 @@ class PatientTerminalAndPublicTests(Base):
         }, format='json'), 201)
         self.assertEqual(res['success'], True)
         self.assertEqual(self.ok(self.c.get(A + 'contacts/'))['pagination']['count'], 1)
+
+
+class AuditSecurityAndBookingTests(Base):
+    def _auth_patient_client(self, patient_id, email):
+        self.ok(self.c.post(f"{A}patients/{patient_id}/link-account/", {
+            'email': email, 'password': 'Patient#12345', 'confirm_password': 'Patient#12345',
+        }, format='json'))
+        login = APIClient().post('/api/auth/login/', {'email': email, 'password': 'Patient#12345'}, format='json')
+        self.assertEqual(login.status_code, 200)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION='Token ' + login.json()['token'])
+        return client
+
+    def test_authenticated_patient_booking_ownership_and_duplicate_guard(self):
+        dept = self.mk_dept('Cardiology')
+        doc = self.mk_doctor('drbook', dept=dept['id'])
+        p1 = self.mk_patient('Ali', '03001112233')
+        p2 = self.mk_patient('Sara', '03004445566')
+        pc1 = self._auth_patient_client(p1['id'], 'ali.book@example.com')
+
+        # Spoofed patient ID must be ignored — ownership strictly follows the token
+        created = self.ok(pc1.post('/api/patient/appointments/', {
+            'patient': p2['id'],
+            'department': str(dept['id']),
+            'doctor': doc['id'],
+            'appointment_date': self.future(2),
+            'appointment_time': '10:00',
+            'reason': 'Routine check-up',
+        }, format='json'), 201)['data']
+        self.assertEqual(created['status'], 'Pending')
+        self.assertEqual(created['reference'], f"AP-{created['id']:05d}")
+        self.assertEqual(created['consultation_fee'], '1500.00')
+
+        # Confirm it belongs to p1, not p2
+        admin_appt = self.ok(self.c.get(f"{A}appointments/{created['id']}/"))['data']
+        self.assertEqual(admin_appt['patient'], p1['id'])
+
+        # Duplicate booking same slot rejected
+        self.assertEqual(pc1.post('/api/patient/appointments/', {
+            'doctor': doc['id'],
+            'appointment_date': self.future(2),
+            'appointment_time': '10:00',
+        }, format='json').status_code, 400)
+
+        # Past date rejected
+        self.assertEqual(pc1.post('/api/patient/appointments/', {
+            'doctor': doc['id'],
+            'appointment_date': '2020-01-01',
+            'appointment_time': '10:00',
+        }, format='json').status_code, 400)
+
+        # Invalid clinic slot rejected
+        self.assertEqual(pc1.post('/api/patient/appointments/', {
+            'doctor': doc['id'],
+            'appointment_date': self.future(2),
+            'appointment_time': '03:17',
+        }, format='json').status_code, 400)
+
+        # Status filter & search on patient appointments
+        self.assertEqual(self.ok(pc1.get('/api/patient/appointments/?status=Pending'))['pagination']['count'], 1)
+        self.assertEqual(self.ok(pc1.get('/api/patient/appointments/?status=Approved'))['pagination']['count'], 0)
+        self.assertEqual(self.ok(pc1.get('/api/patient/appointments/?search=Routine'))['pagination']['count'], 1)
+
+    def test_guest_booking_cannot_attach_to_linked_patient_account(self):
+        dept = self.mk_dept('Neurology')
+        doc = self.mk_doctor('drguest', dept=dept['id'])
+        p1 = self.mk_patient('Ali', '03009998877')
+        pc1 = self._auth_patient_client(p1['id'], 'ali.secure@example.com')
+
+        # Anonymous guest supplies same name + phone as linked patient
+        res = self.ok(APIClient().post('/api/public/appointments/', {
+            'patient_name': 'Ali Khan',
+            'gender': 'Male',
+            'phone': '03009998877',
+            'doctor': doc['id'],
+            'department': str(dept['id']),
+            'appointment_date': self.future(3),
+            'appointment_time': '11:00',
+        }, format='json'), 201)['data']
+        # Must NOT appear in p1's portal appointments
+        self.assertEqual(self.ok(pc1.get('/api/patient/appointments/'))['pagination']['count'], 0)
+        # Admin sees it belongs to a separate unlinked guest record
+        admin_appt = self.ok(self.c.get(f"{A}appointments/{res['id']}/"))['data']
+        self.assertNotEqual(admin_appt['patient'], p1['id'])
+
+        # Invalid phone rejected on public booking
+        self.assertEqual(APIClient().post('/api/public/appointments/', {
+            'patient_name': 'Bad Phone', 'gender': 'Male', 'phone': 'abc-invalid',
+            'doctor': doc['id'], 'appointment_date': self.future(3), 'appointment_time': '12:00',
+        }, format='json').status_code, 400)
+
+    def test_doctor_available_days_enforced(self):
+        from datetime import date, timedelta
+        dept = self.mk_dept('Orthopedics')
+        doc = self.mk_doctor('drdays', dept=dept['id'])
+        self.ok(self.c.patch(f"{A}doctors/{doc['id']}/", {'available_days': 'Mon,Wed'}))
+        # Find a future Tuesday
+        target = timezone.localdate() + timedelta(days=1)
+        while target.weekday() != 1:
+            target += timedelta(days=1)
+        slots = self.ok(APIClient().get(f"/api/public/appointments/slots/?doctor={doc['id']}&date={target}"))['data']
+        self.assertTrue(all(not s['available'] and s['reason'] == 'Unavailable' for s in slots['slots']))
+
+        p1 = self.mk_patient('Test', '03005556677')
+        pc1 = self._auth_patient_client(p1['id'], 't.days@example.com')
+        self.assertEqual(pc1.post('/api/patient/appointments/', {
+            'doctor': doc['id'], 'appointment_date': str(target), 'appointment_time': '10:00',
+        }, format='json').status_code, 400)
+
+    def test_admin_user_crud_and_patient_bill_payments(self):
+        # Create second admin
+        new_admin = self.ok(self.c.post(A + 'admins/', {
+            'first_name': 'Zainab', 'last_name': 'Admin', 'email': 'zainab.admin@x.com',
+            'phone': '0300-1112222', 'password': 'AdminStrong#123', 'confirm_password': 'AdminStrong#123',
+        }, format='json'), 201)['data']
+        self.assertEqual(new_admin['phone'], '0300-1112222')
+        self.assertNotIn('password', new_admin)
+
+        # Self-delete and self-deactivate blocked
+        self.assertEqual(self.c.delete(f"{A}admins/{self.admin.pk}/").status_code, 400)
+        self.assertEqual(self.c.patch(f"{A}admins/{self.admin.pk}/", {'is_active': False}, format='json').status_code, 400)
+
+        # Delete second admin succeeds
+        self.assertEqual(self.c.delete(f"{A}admins/{new_admin['id']}/").status_code, 204)
+
+        # Patient bill includes payments list
+        p1 = self.mk_patient('PayPat', '03007778899')
+        pc1 = self._auth_patient_client(p1['id'], 'paypat@example.com')
+        b = self.ok(self.c.post(A + 'bills/', {
+            'patient': p1['id'], 'items': [{'description': 'Lab', 'quantity': 1, 'unit_price': '1000'}],
+        }, format='json'), 201)['data']
+        self.ok(self.c.post(A + 'payments/', {'bill': b['id'], 'amount': '400', 'method': 'Cash', 'reference': 'RCP-1'}), 201)
+        pb = self.ok(pc1.get(f"/api/patient/bills/{b['id']}/"))['data']
+        self.assertEqual(len(pb['payments']), 1)
+        self.assertEqual(pb['payments'][0]['reference'], 'RCP-1')
+        self.assertEqual(pb['balance'], '600.00')
+
+        # Patient cannot access admin users endpoint
+        self.assertEqual(pc1.get(A + 'admins/').status_code, 403)
+
+    def test_patient_delete_cleans_linked_user_and_db_unique_constraint(self):
+        from django.db import IntegrityError
+        from hospital.models import Appointment, Doctor as DoctorModel, Patient as PatientModel
+
+        p = self.mk_patient('Removable', '03001231234')
+        self.ok(self.c.post(f"{A}patients/{p['id']}/link-account/", {
+            'email': 'remove.me@example.com', 'password': 'Patient#12345', 'confirm_password': 'Patient#12345',
+        }, format='json'))
+        self.assertTrue(User.objects.filter(email='remove.me@example.com').exists())
+        self.assertEqual(self.c.delete(f"{A}patients/{p['id']}/").status_code, 204)
+        self.assertFalse(User.objects.filter(email='remove.me@example.com').exists())
+
+        # DB-level partial unique constraint prevents duplicate active slots even via ORM
+        p2 = self.mk_patient('OrmOne', '0300111')
+        p3 = self.mk_patient('OrmTwo', '0300222')
+        doc = self.mk_doctor('drorm')
+        d_obj = DoctorModel.objects.get(pk=doc['id'])
+        Appointment.objects.create(
+            patient=PatientModel.objects.get(pk=p2['id']), doctor=d_obj,
+            appointment_date=self.future(4), appointment_time='09:00', status='Pending',
+        )
+        with self.assertRaises(IntegrityError):
+            Appointment.objects.create(
+                patient=PatientModel.objects.get(pk=p3['id']), doctor=d_obj,
+                appointment_date=self.future(4), appointment_time='09:00', status='Approved',
+            )
+

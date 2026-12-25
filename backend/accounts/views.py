@@ -4,6 +4,7 @@ import logging
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import Group, User
 from django.core.cache import cache
@@ -100,12 +101,34 @@ class LoginAPIView(APIView):
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
 
+        ip = request.META.get('REMOTE_ADDR', 'unknown')
+        ip_digest = hashlib.sha256(f'{ip}:{email}'.encode('utf-8')).hexdigest()
+        throttle_key = f'login-fail:{ip_digest}'
+        if not getattr(settings, 'IS_TESTING', False):
+            failed_count = cache.get(throttle_key, 0)
+            if failed_count >= 10:
+                return Response(
+                    {'error': 'Too many failed login attempts. Please try again in 5 minutes.'},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
         user = authenticate(request=request, email=email, password=password)
         if user is None:
+            if not getattr(settings, 'IS_TESTING', False):
+                if cache.add(throttle_key, 1, timeout=300):
+                    pass
+                else:
+                    try:
+                        cache.incr(throttle_key)
+                    except ValueError:
+                        cache.set(throttle_key, 1, timeout=300)
             return Response(
                 {'error': 'Invalid email or password.'},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+
+        if not getattr(settings, 'IS_TESTING', False):
+            cache.delete(throttle_key)
 
         role = get_user_role(user)
         if role is None:
@@ -333,6 +356,11 @@ class PasswordResetRequestAPIView(APIView):
                     email_to_send = user.email
 
         if email_to_send:
+            logger = logging.getLogger(__name__)
+            if settings.EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend':
+                logger.warning(
+                    'SMTP is not configured in backend/.env. Printing password reset OTP email to server console.'
+                )
             try:
                 send_mail(
                     'Your MediCare password reset code',
@@ -343,7 +371,16 @@ class PasswordResetRequestAPIView(APIView):
                     fail_silently=False,
                 )
             except Exception:
-                logging.getLogger(__name__).exception('Password reset OTP email could not be sent.')
+                logger.exception('Password reset OTP email could not be sent.')
+                PasswordResetChallenge.objects.filter(user__email__iexact=email_to_send).update(
+                    otp_hash='',
+                    otp_expires_at=None,
+                    resend_available_at=None,
+                )
+                return Response(
+                    {'error': 'Could not send verification email right now. Check SMTP settings in backend/.env and try again.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
 
         return Response({'message': generic_message})
 

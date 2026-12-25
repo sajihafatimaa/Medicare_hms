@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import models
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 
@@ -234,6 +234,13 @@ class Appointment(TimeStamped):
 
     class Meta:
         ordering = ['-appointment_date', '-appointment_time']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['doctor', 'appointment_date', 'appointment_time'],
+                condition=Q(status__in=['Pending', 'Approved']),
+                name='uniq_active_doctor_appointment_slot',
+            ),
+        ]
 
     def __str__(self):
         return f'{self.patient} with {self.doctor} on {self.appointment_date}'

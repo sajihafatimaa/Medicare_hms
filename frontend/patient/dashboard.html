@@ -17,6 +17,7 @@
     <a class="logo" href="dashboard.html"><img src="../images/logo.svg" alt=""><span>MediCare<small>Patient Terminal</small></span></a>
     <nav id="patient-tabs">
       <a class="c-blue active" href="#appointments" data-tab="appointments">Appointment Status<span class="count" id="count-appointments" hidden>0</span></a>
+      <a class="c-blue" href="#book-appointment" data-tab="book-appointment">Book Appointment</a>
       <a class="c-orange" href="#bills" data-tab="bills">Bills<span class="count" id="count-bills" hidden>0</span></a>
       <a class="c-teal" href="#prescriptions" data-tab="prescriptions">Prescriptions<span class="count" id="count-prescriptions" hidden>0</span></a>
     </nav>
@@ -47,16 +48,83 @@
       <section class="card" id="section-appointments" data-panel="appointments">
         <div class="head" style="margin-top:0">
           <h2>Appointment Status</h2>
-          <a class="btn btn-outline" href="../pages/book-appointment.html">Book new appointment</a>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <select id="appt-status-filter" aria-label="Filter appointments by status" style="width:auto;min-width:150px;margin:0;padding:9px 12px">
+              <option value="">All statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Approved">Approved</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+            <button class="btn" type="button" id="btn-open-booking">Book new appointment</button>
+          </div>
         </div>
         <p data-section-status role="status"></p>
         <div class="table-wrap c-blue"><table></table></div>
         <div class="empty" data-empty hidden>
           <img src="../images/empty.svg" alt="">
           <h3>No appointments yet</h3>
-          <p>You have no appointment records on file.</p>
+          <p>You have no appointment records matching this view.</p>
+          <button class="btn" type="button" id="btn-empty-book">Book your first appointment</button>
         </div>
         <div class="head" data-pager></div>
+      </section>
+
+      <section class="card" id="section-book-appointment" data-panel="book-appointment" hidden>
+        <div class="head" style="margin-top:0">
+          <div>
+            <h2>Book an Appointment</h2>
+            <p style="color:#6b7589;font-size:13px;margin-top:2px">Your patient profile is attached automatically — no need to re-enter your details.</p>
+          </div>
+          <button class="btn btn-light" type="button" id="btn-cancel-booking">Back to appointments</button>
+        </div>
+
+        <div id="patient-booking-profile" style="background:#f5f6fa;border:1px solid #e3e7ee;border-radius:10px;padding:14px 18px;margin-bottom:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;font-size:13px">
+          <div><strong style="display:block;color:#6b7589;font-size:11px;text-transform:uppercase">Patient</strong><span id="bp-name">—</span></div>
+          <div><strong style="display:block;color:#6b7589;font-size:11px;text-transform:uppercase">Patient ID</strong><span id="bp-code">—</span></div>
+          <div><strong style="display:block;color:#6b7589;font-size:11px;text-transform:uppercase">Phone</strong><span id="bp-phone">—</span></div>
+          <div><strong style="display:block;color:#6b7589;font-size:11px;text-transform:uppercase">Email</strong><span id="bp-email">—</span></div>
+          <div><strong style="display:block;color:#6b7589;font-size:11px;text-transform:uppercase">Gender</strong><span id="bp-gender">—</span></div>
+        </div>
+
+        <p id="patient-booking-feedback" role="alert" style="display:none;padding:10px 14px;border-radius:8px;margin-bottom:14px"></p>
+
+        <form id="patient-booking-form" novalidate>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 18px">
+            <label class="field">Department
+              <select id="pb-department" name="department">
+                <option value="">All departments</option>
+              </select>
+            </label>
+
+            <label class="field">Doctor
+              <select id="pb-doctor" name="doctor" required>
+                <option value="">Loading doctors…</option>
+              </select>
+              <span id="pb-doctor-info" role="status" style="display:block;margin-top:5px;font-size:12px;font-weight:400;text-transform:none;color:#6b7589">Choose a doctor to see fee and schedule.</span>
+            </label>
+
+            <label class="field">Appointment date
+              <input id="pb-date" name="appointment_date" type="date" required>
+            </label>
+
+            <label class="field">Available time slot
+              <select id="pb-time" name="appointment_time" required>
+                <option value="">Choose doctor &amp; date first</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">Reason for appointment
+            <textarea id="pb-reason" name="reason" rows="3" maxlength="500" placeholder="Briefly describe your symptoms or check-up reason"></textarea>
+          </label>
+
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end">
+            <button class="btn btn-light" type="button" id="btn-reset-booking">Reset</button>
+            <button class="btn" type="submit" id="pb-submit">Confirm appointment</button>
+          </div>
+        </form>
       </section>
 
       <section class="card" id="section-bills" data-panel="bills" hidden>
@@ -91,6 +159,21 @@
     <p class="synced">MediCare Patient Terminal</p>
   </main>
 </div>
+
+<div class="modal c-blue" id="patient-booking-modal" aria-modal="true" role="dialog" aria-labelledby="pb-modal-title">
+  <div class="modal-bg" id="pb-modal-bg"></div>
+  <div class="modal-box confirm" style="width:460px">
+    <div style="width:48px;height:48px;border-radius:50%;background:#e0f2e8;color:#1f9d5a;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 12px">&#10003;</div>
+    <h2 id="pb-modal-title">Appointment confirmed</h2>
+    <p id="pb-modal-summary" style="margin-bottom:10px"></p>
+    <div id="pb-modal-ref" style="background:#e3ecfd;color:#173d73;border-radius:8px;padding:10px 14px;font-weight:700;margin-bottom:16px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="pb-modal-another">Book another</button>
+      <button class="btn" type="button" id="pb-modal-back">Back to Patient Dashboard</button>
+    </div>
+  </div>
+</div>
+
 <script src="../js/api.js"></script>
 <script src="../js/patient.js"></script>
 </body>

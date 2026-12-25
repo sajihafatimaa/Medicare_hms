@@ -9,9 +9,9 @@
   const normalize = v => String(v || "").trim().toLowerCase();
   const slugify = v => normalize(v).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const displayDoctor = name => (/^dr\.?\s/i.test(name) ? name : `Dr. ${name}`);
-  const todayIso = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const doctorAvatar = gender => {
+    const file = normalize(gender) === "female" ? "female doctor.png" : "male doctor.png";
+    return `${prefix}images/${encodeURIComponent(file)}`;
   };
 
   const deptImages = {
@@ -90,7 +90,36 @@
     }));
   }
 
-  renderDepartmentsGrid(document.getElementById("homepage-departments-grid"), 4);
+  const homeDeptsGrid = document.getElementById("homepage-departments-grid");
+  if (homeDeptsGrid) {
+    const accentClasses = ["c-blue", "c-red", "c-green", "c-purple"];
+    if (!departments.length) {
+      homeDeptsGrid.replaceChildren(Object.assign(document.createElement("p"), { textContent: "No active departments available right now." }));
+    } else {
+      homeDeptsGrid.replaceChildren(...departments.slice(0, 4).map((dept, idx) => {
+        const card = document.createElement("a");
+        card.className = `home-dept-card ${accentClasses[idx % accentClasses.length]}`;
+        card.href = `${pagesPrefix}our-doctors.html#${slugify(dept.name)}`;
+
+        const h3 = document.createElement("h3");
+        h3.textContent = dept.name;
+
+        const desc = document.createElement("p");
+        desc.textContent = dept.description || `Specialist care in ${dept.name}.`;
+
+        const metaBits = [];
+        if (dept.location) metaBits.push(dept.location);
+        if (dept.doctors_count !== undefined) metaBits.push(`${dept.doctors_count} doctor(s)`);
+        const meta = document.createElement("p");
+        meta.className = "meta";
+        meta.textContent = metaBits.join(" • ");
+
+        card.append(h3, desc);
+        if (metaBits.length) card.append(meta);
+        return card;
+      }));
+    }
+  }
   renderDepartmentsGrid(document.getElementById("departments-page-grid"));
   const deptStatus = document.getElementById("departments-status");
   if (deptStatus && !departments.length) {
@@ -119,23 +148,20 @@
 
       homeDocsGrid.replaceChildren(...filtered.map(d => {
         const card = document.createElement("article");
-        card.className = "card";
+        card.className = "home-doc-card";
         const img = document.createElement("img");
-        img.src = "images/doctor.svg";
-        img.alt = "";
+        img.src = doctorAvatar(d.gender);
+        img.alt = displayDoctor(d.full_name);
         const h3 = document.createElement("h3");
         h3.textContent = displayDoctor(d.full_name);
         const spec = document.createElement("p");
+        spec.className = "spec";
         spec.textContent = [d.specialization, d.department_name].filter(Boolean).join(" — ");
         const qual = document.createElement("p");
+        qual.className = "qual";
         qual.textContent = d.qualification || (d.available_days ? `Days: ${d.available_days}` : "");
-        const btn = document.createElement("a");
-        btn.className = "btn";
-        btn.href = `pages/book-appointment.html?doctor=${encodeURIComponent(d.id)}${d.department ? "&department=" + encodeURIComponent(d.department) : ""}`;
-        btn.textContent = "Book appointment";
         card.append(img, h3, spec);
         if (qual.textContent) card.append(qual);
-        card.append(btn);
         return card;
       }));
     };
@@ -143,29 +169,6 @@
     if (homeDocSearch) {
       homeDocSearch.addEventListener("input", () => renderHomeDoctors(homeDocSearch.value));
     }
-  }
-  const homeDeptSel = document.getElementById("homepage-department");
-  const homeDocSel = document.getElementById("homepage-doctor");
-  const homeDate = document.getElementById("homepage-date");
-  if (homeDate) {
-    homeDate.min = todayIso();
-    homeDate.value = todayIso();
-  }
-  if (homeDeptSel && homeDocSel) {
-    homeDeptSel.replaceChildren(new Option("All departments", ""));
-    departments.forEach(d => homeDeptSel.append(new Option(d.name, String(d.id))));
-
-    const populateHomeDocs = () => {
-      const chosenDept = homeDeptSel.value;
-      const filtered = chosenDept ? doctors.filter(d => String(d.department || "") === chosenDept) : doctors;
-      homeDocSel.replaceChildren(new Option("Any doctor", ""));
-      filtered.forEach(d => {
-        const label = `${displayDoctor(d.full_name)}${d.department_name ? " — " + d.department_name : ""}`;
-        homeDocSel.append(new Option(label, String(d.id)));
-      });
-    };
-    homeDeptSel.addEventListener("change", populateHomeDocs);
-    populateHomeDocs();
   }
   const doctorList = document.getElementById("doctor-list");
   const filtersBar = document.getElementById("doctor-filters");
@@ -199,8 +202,8 @@
         card.dataset.deptSlug = slug;
 
         const img = document.createElement("img");
-        img.src = "../images/doctor.svg";
-        img.alt = "";
+        img.src = doctorAvatar(d.gender);
+        img.alt = displayDoctor(d.full_name);
 
         const h3 = document.createElement("h3");
         h3.textContent = displayDoctor(d.full_name);
@@ -211,14 +214,8 @@
         const extra = document.createElement("p");
         extra.textContent = d.available_days ? `Days: ${d.available_days}` : "";
 
-        const btn = document.createElement("a");
-        btn.className = "btn";
-        btn.href = `book-appointment.html?doctor=${encodeURIComponent(d.id)}${d.department ? "&department=" + encodeURIComponent(d.department) : ""}`;
-        btn.textContent = "Book now";
-
         card.append(img, h3, spec);
         if (d.available_days) card.append(extra);
-        card.append(btn);
         return card;
       }));
 
@@ -227,174 +224,16 @@
         doctorList.querySelectorAll("article").forEach(card => {
           card.hidden = slug !== "all" && slug !== "" && card.dataset.deptSlug !== slug;
         });
+        filtersBar.querySelectorAll("a").forEach(link => {
+          const target = link.getAttribute("href").slice(1);
+          const isActive = (slug === "" && target === "all") || slug === target;
+          link.style.background = isActive ? "var(--blue)" : "";
+          link.style.color = isActive ? "#fff" : "";
+          link.style.borderColor = isActive ? "var(--blue)" : "";
+        });
       };
       window.addEventListener("hashchange", applyFilter);
       applyFilter();
     }
   }
-  const bookingForm = document.getElementById("public-booking-form");
-  if (!bookingForm) return;
-
-  const deptSel = document.getElementById("appointment-department");
-  const docSel = document.getElementById("appointment-doctor");
-  const dateInput = document.getElementById("appointment-date");
-  const timeSel = document.getElementById("appointment-time");
-  const guestBox = document.getElementById("guest-patient-fields");
-  const authBanner = document.getElementById("booking-auth-banner");
-  const feedback = document.getElementById("booking-feedback");
-
-  let loggedInPatient = null;
-  if (api.isLoggedIn()) {
-    try {
-      const me = await api.currentUser({ noRedirect: true });
-      if (me && me.role === "Patient" && me.patient) {
-        loggedInPatient = me.patient;
-        guestBox.hidden = true;
-        guestBox.querySelectorAll("input, select").forEach(inp => { inp.required = false; });
-        authBanner.hidden = false;
-        authBanner.textContent = `Booking as signed-in patient: ${loggedInPatient.full_name} (${loggedInPatient.code})`;
-      }
-    } catch (_) {}
-  }
-  if (!loggedInPatient) {
-    guestBox.querySelector('input[name="patient_name"]').required = true;
-    guestBox.querySelector('input[name="phone"]').required = true;
-    guestBox.querySelector('select[name="gender"]').required = true;
-  }
-
-  function showBookingMsg(msg, isError = true) {
-    feedback.textContent = msg;
-    feedback.style.display = msg ? "block" : "none";
-    feedback.style.background = isError ? "#fff0f0" : "#e0f2e8";
-    feedback.style.color = isError ? "#9b2525" : "#155724";
-  }
-
-  deptSel.replaceChildren(new Option("All departments", ""));
-  departments.forEach(d => deptSel.append(new Option(d.name, String(d.id))));
-
-  function populateDoctorsSelect(chosenDept) {
-    const filtered = chosenDept ? doctors.filter(d => String(d.department || "") === chosenDept) : doctors;
-    const prev = docSel.value;
-    docSel.replaceChildren(new Option("Choose a doctor...", ""));
-    filtered.forEach(d => {
-      const label = `${displayDoctor(d.full_name)}${d.department_name ? " — " + d.department_name : ""}`;
-      docSel.append(new Option(label, String(d.id)));
-    });
-    if ([...docSel.options].some(o => o.value === prev)) {
-      docSel.value = prev;
-    }
-  }
-
-  async function refreshSlots() {
-    const docId = docSel.value;
-    const dateVal = dateInput.value;
-    if (!docId || !dateVal) {
-      timeSel.replaceChildren(new Option("Choose doctor & date first", ""));
-      return;
-    }
-    timeSel.replaceChildren(new Option("Checking availability…", ""));
-    try {
-      const res = await api.get(
-        `/public/appointments/slots/?doctor=${encodeURIComponent(docId)}&date=${encodeURIComponent(dateVal)}`,
-        { skipAuth: true }
-      );
-      const data = (res && res.data) || {};
-      const slots = data.slots || [];
-      timeSel.replaceChildren();
-      const freeCount = slots.filter(s => s.available).length;
-      if (!freeCount) {
-        timeSel.append(new Option("No slots available on this date", ""));
-        return;
-      }
-      timeSel.append(new Option("Choose an available time...", ""));
-      slots.forEach(s => {
-        const opt = new Option(s.available ? `${s.time} (Available)` : `${s.time} (${s.reason})`, s.time);
-        opt.disabled = !s.available;
-        timeSel.append(opt);
-      });
-    } catch (err) {
-      timeSel.replaceChildren(new Option("Could not load slots", ""));
-      showBookingMsg(err.message, true);
-    }
-  }
-
-  dateInput.min = todayIso();
-  const params = new URLSearchParams(location.search);
-  const qDept = params.get("department") || "";
-  const qDoc = params.get("doctor") || "";
-  const qDate = params.get("date") || todayIso();
-
-  if (qDept && [...deptSel.options].some(o => o.value === qDept)) {
-    deptSel.value = qDept;
-  }
-  populateDoctorsSelect(deptSel.value);
-
-  if (qDoc && [...docSel.options].some(o => o.value === qDoc)) {
-    docSel.value = qDoc;
-    const matchedDoc = doctors.find(d => String(d.id) === qDoc);
-    if (matchedDoc && matchedDoc.department && !deptSel.value) {
-      deptSel.value = String(matchedDoc.department);
-    }
-  }
-  dateInput.value = qDate >= dateInput.min ? qDate : dateInput.min;
-
-  deptSel.addEventListener("change", () => {
-    populateDoctorsSelect(deptSel.value);
-    refreshSlots();
-  });
-  docSel.addEventListener("change", () => {
-    const matchedDoc = doctors.find(d => String(d.id) === docSel.value);
-    if (matchedDoc && matchedDoc.department && !deptSel.value) {
-      deptSel.value = String(matchedDoc.department);
-    }
-    refreshSlots();
-  });
-  dateInput.addEventListener("change", refreshSlots);
-  refreshSlots();
-
-  bookingForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    showBookingMsg("");
-
-    const doctorId = docSel.value;
-    const apptDate = dateInput.value;
-    const apptTime = timeSel.value;
-    if (!doctorId || !apptDate || !apptTime) {
-      showBookingMsg("Please choose a doctor, date, and available time slot.", true);
-      return;
-    }
-
-    const body = {
-      doctor: Number(doctorId),
-      department: deptSel.value || "",
-      appointment_date: apptDate,
-      appointment_time: apptTime,
-      reason: bookingForm.elements.reason.value.trim(),
-    };
-    if (!loggedInPatient) {
-      body.patient_name = bookingForm.elements.patient_name.value.trim();
-      body.phone = bookingForm.elements.phone.value.trim();
-      body.email = bookingForm.elements.email.value.trim().toLowerCase();
-      body.gender = bookingForm.elements.gender.value;
-    }
-
-    const submit = bookingForm.querySelector('button[type="submit"]');
-    submit.disabled = true;
-    submit.textContent = "Submitting…";
-    try {
-      const result = await api.post("/public/appointments/", body, { noRedirect: true });
-      const appt = (result && result.data) || {};
-      const confirmText = document.getElementById("booking-confirmation-text");
-      confirmText.textContent = appt.reference
-        ? `Your appointment (${appt.reference}) with ${appt.doctor_name} on ${appt.appointment_date} at ${appt.appointment_time} is Pending.`
-        : "Your appointment request has been submitted.";
-      location.hash = "done";
-      await refreshSlots();
-    } catch (err) {
-      showBookingMsg(err.message || "Could not book appointment.", true);
-    } finally {
-      submit.disabled = false;
-      submit.textContent = "Confirm appointment";
-    }
-  });
 }());

@@ -9,9 +9,11 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.authtoken.models import Token
 
+from accounts.models import AdminProfile
 from accounts.serializers import (
     generate_unique_username,
     normalize_email,
+    validate_phone_number,
     validate_strong_password,
 )
 
@@ -73,6 +75,9 @@ class PatientSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         return normalize_email(value) if value else ''
+
+    def validate_phone(self, value):
+        return validate_phone_number(value, min_digits=1, required=True)
 
     def validate_date_of_birth(self, value):
         if value and value > timezone.localdate():
@@ -310,6 +315,12 @@ class AppointmentSerializer(serializers.ModelSerializer):
         validated_data['consultation_fee'] = fee if fee and fee > 0 else None
         return super().create(validated_data)
 
+    def update(self, instance, validated_data):
+        if 'doctor' in validated_data and validated_data['doctor'].pk != instance.doctor_id:
+            fee = validated_data['doctor'].consultation_fee
+            validated_data['consultation_fee'] = fee if fee and fee > 0 else None
+        return super().update(instance, validated_data)
+
     def validate(self, attrs):
         inst = self.instance
         doctor = attrs.get('doctor', inst.doctor if inst else None)
@@ -325,7 +336,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
         if inst is None:
             if status not in ('Pending', 'Approved'):
                 raise serializers.ValidationError({'status': 'New appointment must be Pending or Approved.'})
-            if date < timezone.localdate():
+            if date is not None and date < timezone.localdate():
                 raise serializers.ValidationError({'appointment_date': 'Appointment date cannot be in the past.'})
         else:
             if 'appointment_date' in attrs and date != inst.appointment_date and date < timezone.localdate():
@@ -615,14 +626,27 @@ class PaymentSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+        bill = Bill.objects.select_for_update().get(pk=validated_data['bill'].pk)
+        if bill.balance <= 0:
+            raise serializers.ValidationError({'bill': 'This bill is already fully paid.'})
+        if validated_data['amount'] > bill.balance:
+            raise serializers.ValidationError(
+                {'amount': f'Amount exceeds the pending balance ({bill.balance}).'})
+        validated_data['bill'] = bill
         payment = super().create(validated_data)
-        payment.bill.refresh_payments()
+        bill.refresh_payments()
         return payment
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        bill = Bill.objects.select_for_update().get(pk=instance.bill_id)
+        if 'amount' in validated_data:
+            allowed = bill.balance + instance.amount
+            if validated_data['amount'] > allowed:
+                raise serializers.ValidationError(
+                    {'amount': f'Amount exceeds the pending balance ({allowed}).'})
         payment = super().update(instance, validated_data)
-        payment.bill.refresh_payments()
+        bill.refresh_payments()
         return payment
 
 
@@ -699,6 +723,7 @@ class PatientAppointmentSerializer(serializers.ModelSerializer):
 
 class PatientBillSerializer(serializers.ModelSerializer):
     items = BillItemSerializer(many=True, read_only=True)
+    payments = BillPaymentSerializer(many=True, read_only=True)
     balance = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     appointment_reference = serializers.SerializerMethodField()
     admission_reference = serializers.SerializerMethodField()
@@ -708,7 +733,7 @@ class PatientBillSerializer(serializers.ModelSerializer):
         fields = ['id', 'bill_number', 'created_at', 'description',
                   'appointment', 'appointment_reference', 'admission', 'admission_reference',
                   'subtotal', 'discount', 'tax', 'total_amount', 'paid_amount',
-                  'balance', 'due_date', 'status', 'items']
+                  'balance', 'due_date', 'status', 'items', 'payments']
 
     def get_appointment_reference(self, obj):
         if not obj.appointment_id:
@@ -740,6 +765,104 @@ class PatientPrescriptionSerializer(serializers.ModelSerializer):
     def get_doctor_name(self, obj):
         return f'Dr. {obj.doctor.full_name}'
 
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True, style={'input_type': 'password'})
+    confirm_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'first_name', 'last_name', 'full_name', 'email', 'phone',
+                  'is_active', 'password', 'confirm_password', 'date_joined', 'last_login']
+        read_only_fields = ['id', 'username', 'full_name', 'date_joined', 'last_login']
+
+    def get_full_name(self, obj):
+        return f'{obj.first_name} {obj.last_name}'.strip() or obj.username
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        profile = getattr(instance, 'admin_profile', None)
+        data['phone'] = profile.phone if profile else ''
+        return data
+
+    def validate_email(self, value):
+        email = normalize_email(value)
+        qs = User.objects.filter(email__iexact=email)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Another account with this email already exists.')
+        return email
+
+    def validate_phone(self, value):
+        return validate_phone_number(value, min_digits=1, required=False)
+
+    def validate(self, attrs):
+        pwd = attrs.get('password') or ''
+        conf = attrs.get('confirm_password') or ''
+        if self.instance is None and not pwd:
+            raise serializers.ValidationError({'password': 'Password is required to create an admin account.'})
+        if pwd or conf:
+            if pwd != conf:
+                raise serializers.ValidationError({'confirm_password': 'Passwords do not match.'})
+            temp_user = self.instance or User(
+                username=attrs.get('email', ''),
+                email=attrs.get('email', ''),
+                first_name=attrs.get('first_name', ''),
+                last_name=attrs.get('last_name', ''),
+            )
+            try:
+                validate_strong_password(pwd, user=temp_user)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({'password': exc.detail})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        phone = validated_data.pop('phone', '')
+        password = validated_data.pop('password')
+        validated_data.pop('confirm_password', None)
+        email = normalize_email(validated_data['email'])
+        username = generate_unique_username(email, prefix='admin')
+        user = User.objects.create_superuser(
+            username=username,
+            email=email,
+            password=password,
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', ''),
+        )
+        user.is_active = validated_data.get('is_active', True)
+        user.save(update_fields=['is_active'])
+        AdminProfile.objects.create(user=user, phone=phone)
+        return user
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        phone = validated_data.pop('phone', None)
+        password = validated_data.pop('password', None)
+        validated_data.pop('confirm_password', None)
+        request = self.context.get('request')
+        new_active = validated_data.get('is_active', instance.is_active)
+        if not new_active:
+            if request and request.user.pk == instance.pk:
+                raise serializers.ValidationError({'is_active': 'You cannot deactivate your own admin account.'})
+            if instance.is_active and User.objects.filter(is_superuser=True, is_active=True).exclude(pk=instance.pk).count() == 0:
+                raise serializers.ValidationError({'is_active': 'Cannot deactivate the last active administrator.'})
+        for field in ('first_name', 'last_name', 'email', 'is_active'):
+            if field in validated_data:
+                val = normalize_email(validated_data[field]) if field == 'email' else validated_data[field]
+                setattr(instance, field, val)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        if password or not instance.is_active:
+            Token.objects.filter(user=instance).delete()
+        if phone is not None:
+            AdminProfile.objects.update_or_create(user=instance, defaults={'phone': phone})
+        return instance
 
 
 class ContactMessageSerializer(serializers.ModelSerializer):

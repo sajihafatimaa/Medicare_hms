@@ -163,15 +163,26 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 
-EMAIL_HOST = os.environ.get('DJANGO_EMAIL_HOST', '')
+EMAIL_HOST = os.environ.get('DJANGO_EMAIL_HOST', '').strip()
 EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '587'))
-EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', '')
-EMAIL_USE_TLS = os.environ.get('DJANGO_EMAIL_USE_TLS', 'True').lower() in ('1', 'true', 'yes', 'on')
-DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'webmaster@localhost')
+EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_HOST_USER', '').strip()
+_raw_email_password = os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', '').strip()
+EMAIL_HOST_PASSWORD = (
+    _raw_email_password.replace(' ', '')
+    if EMAIL_HOST.lower() == 'smtp.gmail.com'
+    else _raw_email_password
+)
+EMAIL_USE_SSL = os.environ.get('DJANGO_EMAIL_USE_SSL', 'False').lower() in ('1', 'true', 'yes', 'on')
+EMAIL_USE_TLS = (
+    False if EMAIL_USE_SSL
+    else os.environ.get('DJANGO_EMAIL_USE_TLS', 'True').lower() in ('1', 'true', 'yes', 'on')
+)
+EMAIL_TIMEOUT = int(os.environ.get('DJANGO_EMAIL_TIMEOUT', '15'))
+DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', '').strip() or EMAIL_HOST_USER or 'webmaster@localhost'
+_smtp_configured = bool(EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 EMAIL_BACKEND = os.environ.get(
     'DJANGO_EMAIL_BACKEND',
-    'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST else 'django.core.mail.backends.console.EmailBackend',
+    'django.core.mail.backends.smtp.EmailBackend' if _smtp_configured else 'django.core.mail.backends.console.EmailBackend',
 )
 PASSWORD_RESET_TIMEOUT = int(os.environ.get('DJANGO_PASSWORD_RESET_TIMEOUT', '3600'))
 
@@ -224,9 +235,15 @@ if DEBUG:
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SESSION_COOKIE_HTTPONLY = True
+    CSRF_COOKIE_HTTPONLY = True
     SECURE_SSL_REDIRECT = os.environ.get('MEDICARE_SECURE_SSL', '0') == '1'
     SESSION_COOKIE_SECURE = os.environ.get('MEDICARE_SECURE_COOKIES', '0') == '1'
     CSRF_COOKIE_SECURE = os.environ.get('MEDICARE_SECURE_COOKIES', '0') == '1'
+    SECURE_HSTS_SECONDS = int(os.environ.get('MEDICARE_SECURE_HSTS_SECONDS', '0'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+    SECURE_HSTS_PRELOAD = False
 
 
 LOGGING = {

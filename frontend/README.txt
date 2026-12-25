@@ -12,10 +12,9 @@ UNIFIED LOGIN
     - patient/dashboard.html  (Patient Terminal: Appointment Status, Bills, Prescriptions)
 
 PUBLIC PAGES
-  - index.html                  Home & quick booking
+  - index.html                  Home
   - pages/departments.html      Departments catalog
   - pages/our-doctors.html      Doctors catalog & department filter
-  - pages/book-appointment.html Real-time slot checking & appointment booking
   - pages/contact.html          Contact form (persisted to database)
   - pages/patient-register.html Patient self-registration
 
@@ -24,4 +23,4 @@ KEY JS FILES
   - js/portal.js            Admin Portal engine (with human-readable foreign-key dropdowns)
   - js/doctor-dashboard.js  Doctor Terminal workflows (appointments, clinical notes, admissions, prescriptions)
   - js/patient.js           Patient Terminal (Appointment Status, Bills, Prescriptions)
-  - js/public-doctors.js    Public catalog & slot-checked booking
+  - js/public-doctors.js    Public catalog

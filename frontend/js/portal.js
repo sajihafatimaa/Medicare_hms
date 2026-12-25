@@ -114,7 +114,7 @@
         txt("phone", "Phone", { t: "tel", req: true }),
         dept({ req: true, nullable: false }),
         txt("specialization", "Specialization", { req: true }),
-        { k: "gender", l: "Gender", t: "select", o: GENDER },
+        { k: "gender", l: "Gender", t: "select", o: GENDER, req: true },
         txt("qualification", "Qualification"),
         txt("experience_years", "Experience (years)", { t: "number", min: 0 }),
         txt("consultation_fee", "Consultation fee (Rs)", { t: "number", step: "0.01", min: 0 }),
@@ -319,6 +319,21 @@
         return "";
       },
     },
+    contacts: {
+      title: "Contact Messages", one: "message", color: "c-purple", noAdd: true, ordering: "-created_at",
+      cols: [
+        ["id", "ID"], ["name", "Sender"], ["email", "Email"], ["phone", "Phone"],
+        ["subject", "Subject"], ["message", "Message"], ["is_resolved", "Status", "resolved"],
+        ["created_at", "Received", "datetime"],
+      ],
+      filters: [{ k: "is_resolved", l: "All statuses", o: [["false", "Open"], ["true", "Resolved"]] }],
+      fields: [
+        { k: "is_resolved", l: "Resolved", t: "checkbox", def: false },
+      ],
+      actions: row => [
+        [row.is_resolved ? "Reopen" : "Mark Resolved", "toggle-resolved"],
+      ],
+    },
   };
   const cache = {};
   async function fkOptions(source) {
@@ -345,6 +360,7 @@
     const v = row[key];
     if (kind === "pill") return v ? pill(v) : "—";
     if (kind === "active") return pill(v ? "Active" : "Inactive");
+    if (kind === "resolved") return el("span", { class: "pill " + (v ? "c-green" : "c-orange"), text: v ? "Resolved" : "Open" });
     if (kind === "lowstock") return el("span", { class: "pill " + (v ? "c-red" : "c-green"), text: v ? "Low" : "OK" });
     if (kind === "money") return money(v);
     if (kind === "doctor") return v ? (/^dr\.?\s/i.test(String(v)) ? String(v) : `Dr. ${v}`) : "—";
@@ -625,6 +641,8 @@
       if (act === "link-account") {
         linkPatientAccountModal(row, reload);
         return;
+      } else if (act === "toggle-resolved") {
+        await api.patch(`/admin/contacts/${row.id}/`, { is_resolved: !row.is_resolved });
       } else if (act === "toggle-account") {
         await api.post(`/admin/patients/${row.id}/toggle-account/`, {});
       } else if (act === "stock-add" || act === "stock-remove") {
@@ -670,7 +688,9 @@
       sel.addEventListener("change", () => { state.filters[f.k] = sel.value; state.page = 1; load(); });
       tools.append(sel);
     });
-    tools.append(el("a", { class: "btn", href: "#", text: cfg.addLabel, onclick: e => { e.preventDefault(); formModal(cfg, null, load); } }));
+    if (!cfg.noAdd) {
+      tools.append(el("a", { class: "btn", href: "#", text: cfg.addLabel, onclick: e => { e.preventDefault(); formModal(cfg, null, load); } }));
+    }
 
     const table = el("table");
     const pagerBox = el("div", { class: "head" });
@@ -692,7 +712,7 @@
           cfg.cols.forEach((c, i) => tr.append(el("td", { class: i === 0 ? "id" : "" }, renderCell(row, c))));
           const acts = el("td");
           (cfg.actions ? cfg.actions(row) : []).forEach(a => acts.append(el("a", { class: "act", href: "#", text: a[0], onclick: e => { e.preventDefault(); rowAction(cfg, row, a, load); } })));
-          acts.append(el("a", { class: "act", href: "#", text: "Edit", onclick: e => { e.preventDefault(); formModal(cfg, row, load); } }));
+          if (!cfg.noEdit && !cfg.noAdd) acts.append(el("a", { class: "act", href: "#", text: "Edit", onclick: e => { e.preventDefault(); formModal(cfg, row, load); } }));
           if (!cfg.noDelete) acts.append(el("a", {
             class: "act del",
             href: "#",
@@ -888,7 +908,10 @@
       input.addEventListener("input", () => {
         clearTimeout(t);
         const q = input.value.trim();
-        if (q.length < 2) return;
+        if (q.length < 2) {
+          drop.replaceChildren(el("a", { href: "#", text: "Type 2+ characters to search…" }));
+          return;
+        }
         t = setTimeout(async () => {
           try {
             const [p, d] = await Promise.all([api.get(`/admin/patients/?search=${encodeURIComponent(q)}&page_size=5`), api.get(`/admin/doctors/?search=${encodeURIComponent(q)}&page_size=5`)]);
@@ -901,10 +924,136 @@
     return true;
   }
 
+  async function renderReports() {
+    const app = $("#app");
+    app.className = "c-purple";
+    const fromInput = el("input", { type: "date", value: isoDay(-30), style: "width:auto;margin:0;padding:8px 12px" });
+    const toInput = el("input", { type: "date", value: isoDay(0), style: "width:auto;margin:0;padding:8px 12px" });
+    const periodSel = el("select", { style: "width:auto;margin:0;padding:8px 12px" },
+      el("option", { value: "daily", text: "Daily" }),
+      el("option", { value: "monthly", text: "Monthly" })
+    );
+    const applyBtn = el("button", { class: "btn", type: "button", text: "Apply filters" });
+    const bodyWrap = el("div", {}, el("p", { text: "Loading reports…" }));
+
+    app.replaceChildren(
+      el("div", { class: "head" },
+        el("h2", { text: "Hospital Analytics" }),
+        el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center" },
+          el("label", { style: "font-size:12px;color:#6b7589" }, "From ", fromInput),
+          el("label", { style: "font-size:12px;color:#6b7589" }, "To ", toInput),
+          periodSel,
+          applyBtn
+        )
+      ),
+      bodyWrap
+    );
+
+    async function load() {
+      applyBtn.disabled = true;
+      bodyWrap.replaceChildren(el("p", { text: "Loading reports from database…" }));
+      try {
+        const qs = `period=${encodeURIComponent(periodSel.value)}&date_from=${encodeURIComponent(fromInput.value)}&date_to=${encodeURIComponent(toInput.value)}`;
+        const pqs = `date_from=${encodeURIComponent(fromInput.value)}&date_to=${encodeURIComponent(toInput.value)}`;
+        const [appts, rev, pay, rooms, depts, acts] = await Promise.all([
+          api.get(`/admin/reports/appointments/?${qs}`),
+          api.get(`/admin/reports/revenue/?${qs}`),
+          api.get(`/admin/reports/payments/?${pqs}`),
+          api.get("/admin/reports/rooms/"),
+          api.get("/admin/reports/departments/"),
+          api.get("/admin/reports/recent-activities/?limit=20"),
+        ]);
+        const aData = appts.data || {};
+        const rData = rev.data || {};
+        const pData = pay.data || {};
+        const rmData = rooms.data || {};
+        const dList = api.records(depts);
+        const actList = api.records(acts);
+
+        const summaryCards = el("div", { class: "cards" },
+          el("div", { class: "card metric c-blue" }, el("span", { text: "Appointments in range" }), el("strong", { text: String(aData.total ?? 0) })),
+          el("div", { class: "card metric c-green" }, el("span", { text: "Revenue received" }), el("strong", { text: money(rData.total_revenue) })),
+          el("div", { class: "card metric c-orange" }, el("span", { text: "Pending amount" }), el("strong", { text: money(pData.pending_amount) }), el("small", { text: `${pData.pending_bills ?? 0} unpaid/partial bill(s)` })),
+          el("div", { class: "card metric c-teal" }, el("span", { text: "Bed occupancy" }), el("strong", { text: `${rmData.occupancy_rate_percent ?? 0}%` }), el("small", { text: `${rmData.occupied_beds ?? 0}/${rmData.total_beds ?? 0} beds occupied` }))
+        );
+
+        const payTable = el("table", {},
+          el("thead", {}, el("tr", {}, ["Method", "Payments", "Total"].map(h => el("th", { text: h })))),
+          el("tbody", {}, ...((pData.by_method || []).length
+            ? pData.by_method.map(m => el("tr", {}, el("td", { class: "id", text: m.method }), el("td", { text: String(m.count) }), el("td", { text: money(m.total) })))
+            : [el("tr", {}, el("td", { colspan: 3, text: "No payments in this date range." }))]))
+        );
+
+        const deptTable = el("table", {},
+          el("thead", {}, el("tr", {}, ["Department", "Doctors", "Nurses", "Staff", "Rooms", "Appointments"].map(h => el("th", { text: h })))),
+          el("tbody", {}, ...(dList.length
+            ? dList.map(d => el("tr", {},
+                el("td", { class: "id", text: d.name }),
+                el("td", { text: String(d.doctors) }),
+                el("td", { text: String(d.nurses) }),
+                el("td", { text: String(d.staff) }),
+                el("td", { text: String(d.rooms) }),
+                el("td", { text: String(d.appointments) })))
+            : [el("tr", {}, el("td", { colspan: 6, text: "No departments found." }))]))
+        );
+
+        const roomTypeTable = el("table", {},
+          el("thead", {}, el("tr", {}, ["Room type", "Rooms", "Total beds", "Occupied beds"].map(h => el("th", { text: h })))),
+          el("tbody", {}, ...((rmData.by_type || []).length
+            ? rmData.by_type.map(rt => el("tr", {},
+                el("td", { class: "id", text: rt.room_type }),
+                el("td", { text: String(rt.rooms) }),
+                el("td", { text: String(rt.beds) }),
+                el("td", { text: String(rt.occupied_beds) })))
+            : [el("tr", {}, el("td", { colspan: 4, text: "No rooms found." }))]))
+        );
+
+        const statusRows = Object.entries(aData.by_status || {});
+        const apptStatusTable = el("table", {},
+          el("thead", {}, el("tr", {}, ["Status", "Count"].map(h => el("th", { text: h })))),
+          el("tbody", {}, ...(statusRows.length
+            ? statusRows.map(([st, cnt]) => el("tr", {}, el("td", {}, pill(st)), el("td", { class: "id", text: String(cnt) })))
+            : [el("tr", {}, el("td", { colspan: 2, text: "No appointments in this range." }))]))
+        );
+
+        const actTable = el("table", {},
+          el("thead", {}, el("tr", {}, ["Time", "User", "Action", "Entity", "Description"].map(h => el("th", { text: h })))),
+          el("tbody", {}, ...(actList.length
+            ? actList.map(a => el("tr", {},
+                el("td", { text: String(a.created_at || "").replace("T", " ").slice(0, 16) }),
+                el("td", { text: a.user || "System" }),
+                el("td", {}, pill(a.action)),
+                el("td", { text: a.entity }),
+                el("td", { style: "white-space:normal", text: a.description })))
+            : [el("tr", {}, el("td", { colspan: 5, text: "No recent activities recorded." }))]))
+        );
+
+        bodyWrap.replaceChildren(
+          summaryCards,
+          el("div", { class: "dash" },
+            el("div", { class: "card" }, el("h2", { text: "Appointments by status" }), el("div", { class: "table-wrap c-blue" }, apptStatusTable)),
+            el("div", { class: "card" }, el("h2", { text: "Payments by method" }), el("div", { class: "table-wrap c-orange" }, payTable))
+          ),
+          el("div", { class: "card", style: "margin-bottom:22px" }, el("h2", { text: "Department statistics" }), el("div", { class: "table-wrap c-teal" }, deptTable)),
+          el("div", { class: "card", style: "margin-bottom:22px" }, el("h2", { text: "Room occupancy by type" }), el("div", { class: "table-wrap c-blue" }, roomTypeTable)),
+          el("div", { class: "card" }, el("h2", { text: "Recent activity log" }), el("div", { class: "table-wrap c-purple" }, actTable))
+        );
+      } catch (err) {
+        bodyWrap.replaceChildren(el("p", { role: "alert", style: "color:#9b2525", text: `Could not load reports: ${err.message}` }));
+      } finally {
+        applyBtn.disabled = false;
+      }
+    }
+
+    applyBtn.addEventListener("click", load);
+    load();
+  }
+
   setupShell().then(ok => {
     if (!ok) return;
     if (page === "dashboard") renderDashboard();
     else if (page === "admins") renderAdmins();
+    else if (page === "reports") renderReports();
     else if (RESOURCES[page]) renderResource(page);
   });
 }());

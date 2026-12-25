@@ -39,6 +39,14 @@
       <section class="card" id="appointments">
         <div class="head" style="margin-top:0">
           <h2>My appointments</h2>
+          <select id="doc-appt-status-filter" aria-label="Filter appointments by status" style="width:auto;min-width:150px;margin:0;padding:8px 12px">
+            <option value="">All statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+            <option value="Rejected">Rejected</option>
+          </select>
         </div>
         <p data-section-status role="status"></p>
         <div class="table-wrap c-blue"><table></table></div>
@@ -47,6 +55,7 @@
       <section class="card" id="patients">
         <div class="head" style="margin-top:0">
           <h2>My patients</h2>
+          <input id="doc-patient-search" type="search" placeholder="Search patients…" aria-label="Search patients" style="width:220px;margin:0;padding:8px 12px">
         </div>
         <p data-section-status role="status"></p>
         <div class="table-wrap c-teal"><table></table></div>

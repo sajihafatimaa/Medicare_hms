@@ -1,1 +1,36 @@
+# Secrets & local environment
 backend/.env
+.env
+*.env
+
+# Python / Django artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+backend/staticfiles/
+*.log
+
+# Virtual environments
+venv/
+.venv/
+env/
+backend/venv/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Backups & temp files
+*.bak
+*.old
+*.tmp
+*.swp
+*~
+database/*.backup*
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm

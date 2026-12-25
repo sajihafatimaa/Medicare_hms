@@ -10,6 +10,23 @@ def normalize_email(value):
     return (value or '').strip().lower()
 
 
+def validate_phone_number(value, min_digits=7, required=True):
+    """Validate phone numbers allowing digits, +, -, spaces, and parentheses."""
+    cleaned = (value or '').strip()
+    if not cleaned:
+        if required:
+            raise serializers.ValidationError('Phone number is required.')
+        return ''
+    if not re.match(r'^[\d\s+\-()]+$', cleaned):
+        raise serializers.ValidationError('Enter a valid phone number using digits and +, -, spaces, or parentheses.')
+    digits = re.sub(r'\D', '', cleaned)
+    if len(digits) < min_digits or len(digits) > 15:
+        if min_digits == 1:
+            raise serializers.ValidationError('Enter a valid phone number (up to 15 digits).')
+        raise serializers.ValidationError(f'Phone number must contain between {min_digits} and 15 digits.')
+    return cleaned
+
+
 def generate_unique_username(email, prefix='user'):
     """Generate a unique internal auth_user.username from an email address."""
     local = (email or '').split('@')[0]
@@ -78,10 +95,7 @@ class PatientRegisterSerializer(serializers.Serializer):
         return cleaned
 
     def validate_phone(self, value):
-        cleaned = value.strip()
-        if not cleaned:
-            raise serializers.ValidationError('Phone number is required.')
-        return cleaned
+        return validate_phone_number(value, min_digits=7, required=True)
 
     def validate_date_of_birth(self, value):
         if value and value > timezone.localdate():

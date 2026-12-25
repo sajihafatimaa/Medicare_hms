@@ -2,7 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -138,19 +138,25 @@ class RoomOccupancyReportView(HospitalAPIView):
     """GET /api/admin/reports/rooms/"""
 
     def get(self, request):
-        rooms = Room.objects.all()
-        total_beds = rooms.aggregate(s=Sum('capacity'))['s'] or 0
-        occupied_beds = sum(r.current_occupancy for r in rooms)
+        rooms = list(Room.objects.annotate(
+            occ=Count('admissions', filter=Q(admissions__status='Admitted'))
+        ))
+        total_beds = sum(r.capacity for r in rooms)
+        occupied_beds = sum(r.occ for r in rooms)
         by_type = []
         for t, _label in Room.TYPES:
             group = [r for r in rooms if r.room_type == t]
             if group:
                 by_type.append({'room_type': t, 'rooms': len(group),
                                 'beds': sum(r.capacity for r in group),
-                                'occupied_beds': sum(r.current_occupancy for r in group)})
+                                'occupied_beds': sum(r.occ for r in group)})
+        by_status = {s: 0 for s, _l in Room.STATUSES}
+        for r in rooms:
+            if r.status in by_status:
+                by_status[r.status] += 1
         return Response({
-            'total_rooms': rooms.count(),
-            'by_status': {s: rooms.filter(status=s).count() for s, _l in Room.STATUSES},
+            'total_rooms': len(rooms),
+            'by_status': by_status,
             'total_beds': total_beds, 'occupied_beds': occupied_beds,
             'occupancy_rate_percent': round(occupied_beds * 100 / total_beds, 1) if total_beds else 0,
             'by_type': by_type,
@@ -161,14 +167,19 @@ class DepartmentStatsView(HospitalAPIView):
     """GET /api/admin/reports/departments/"""
 
     def get(self, request):
-        data = []
-        for d in Department.objects.all():
-            data.append({
-                'id': d.id, 'name': d.name, 'is_active': d.is_active,
-                'doctors': d.doctors.count(), 'nurses': d.nurses.count(),
-                'staff': d.staff_members.count(), 'rooms': d.rooms.count(),
-                'appointments': Appointment.objects.filter(doctor__department=d).count(),
-            })
+        depts = Department.objects.annotate(
+            doctors_cnt=Count('doctors', distinct=True),
+            nurses_cnt=Count('nurses', distinct=True),
+            staff_cnt=Count('staff_members', distinct=True),
+            rooms_cnt=Count('rooms', distinct=True),
+            appts_cnt=Count('doctors__appointments', distinct=True),
+        )
+        data = [{
+            'id': d.id, 'name': d.name, 'is_active': d.is_active,
+            'doctors': d.doctors_cnt, 'nurses': d.nurses_cnt,
+            'staff': d.staff_cnt, 'rooms': d.rooms_cnt,
+            'appointments': d.appts_cnt,
+        } for d in depts]
         return Response(data)
 
 

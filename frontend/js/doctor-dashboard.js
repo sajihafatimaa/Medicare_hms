@@ -89,9 +89,9 @@
   }
 
   function showEditPatientModal(patient) {
-    const allergies = el("textarea", { rows: 2 }, patient.allergies || "");
+    const allergies = el("textarea", { rows: 2 });
     allergies.value = patient.allergies || "";
-    const history = el("textarea", { rows: 4 }, patient.medical_history || "");
+    const history = el("textarea", { rows: 4 });
     history.value = patient.medical_history || "";
     const err = el("p", { role: "alert", style: "display:none;color:#9b2525;margin-bottom:10px" });
     const save = el("button", { class: "btn", type: "submit", text: "Save clinical notes" });
@@ -354,6 +354,8 @@
   }
 
   const currentPages = { appointments: 1, patients: 1, admissions: 1, prescriptions: 1 };
+  let apptStatusFilter = "";
+  let patientSearchQuery = "";
 
   const configs = [
     {
@@ -539,7 +541,14 @@
     pager.replaceChildren();
 
     try {
-      const result = await api.get(`/doctor/${config.endpoint}/?page=${page}&page_size=20`);
+      const params = new URLSearchParams({ page: String(page), page_size: "20" });
+      if (config.id === "appointments" && apptStatusFilter) {
+        params.set("status", apptStatusFilter);
+      }
+      if (config.id === "patients" && patientSearchQuery) {
+        params.set("search", patientSearchQuery);
+      }
+      const result = await api.get(`/doctor/${config.endpoint}/?${params}`);
       const rows = api.records(result);
       const body = document.createElement("tbody");
       if (!rows.length) {
@@ -589,6 +598,35 @@
   }
 
   $("#btn-new-prescription").addEventListener("click", () => showPrescriptionModal(null));
+
+  const apptFilterEl = $("#doc-appt-status-filter");
+  if (apptFilterEl) {
+    apptFilterEl.addEventListener("change", () => {
+      apptStatusFilter = apptFilterEl.value;
+      loadCollection(configsMap.appointments, 1);
+    });
+  }
+
+  const patSearchEl = $("#doc-patient-search");
+  if (patSearchEl) {
+    let timer;
+    patSearchEl.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        patientSearchQuery = patSearchEl.value.trim();
+        loadCollection(configsMap.patients, 1);
+      }, 300);
+    });
+  }
+
+  document.querySelectorAll(".sidebar nav a").forEach(link => {
+    link.addEventListener("click", () => {
+      document.querySelectorAll(".sidebar nav a").forEach(a => a.classList.remove("active"));
+      link.classList.add("active");
+      const menuToggle = document.getElementById("menu");
+      if (menuToggle) menuToggle.checked = false;
+    });
+  });
 
   $("#logout").addEventListener("click", async event => {
     event.preventDefault();

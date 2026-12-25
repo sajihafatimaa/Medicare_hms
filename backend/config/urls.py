@@ -13,7 +13,18 @@ from hospital import views_doctor, views_patient, views_public
 
 def frontend(request, path=''):
     """Serve frontend HTML/assets cleanly (in production PythonAnywhere maps static dirs)."""
-    response = serve(request, path or 'index.html', document_root=settings.FRONTEND_DIR)
+    clean = (path or '').lstrip('/')
+    if not clean:
+        clean = 'index.html'
+    else:
+        candidate = (settings.FRONTEND_DIR / clean).resolve()
+        try:
+            candidate.relative_to(settings.FRONTEND_DIR.resolve())
+            if candidate.is_dir() and (candidate / 'index.html').is_file():
+                clean = clean.rstrip('/') + '/index.html'
+        except ValueError:
+            pass
+    response = serve(request, clean, document_root=settings.FRONTEND_DIR)
     response['Cache-Control'] = 'no-store'
     return response
 

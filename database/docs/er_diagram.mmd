@@ -1,97 +1,245 @@
 erDiagram
-    Department ||--o{ Doctor : "has"
+    AUTH_USER ||--o| AdminProfile : "has admin profile"
+    AUTH_USER ||--o| PasswordResetChallenge : "has reset challenge"
+    AUTH_USER ||--o| Doctor : "has doctor profile"
+    AUTH_USER ||--o| Patient : "linked portal account"
+    AUTH_USER ||--o{ ActivityLog : "performs"
+    AUTH_USER ||--o{ Payment : "receives"
+
+    Department ||--o{ Doctor : "employs"
+    Department ||--o{ Nurse : "assigns"
+    Department ||--o{ Staff : "assigns"
+    Department ||--o{ Room : "contains"
+
     Patient ||--o{ Appointment : "books"
     Doctor ||--o{ Appointment : "sees"
+
     Patient ||--o{ Admission : "is admitted"
+    Room ||--o{ Admission : "hosts"
     Doctor ||--o{ Admission : "treats"
     Nurse ||--o{ Admission : "cares for"
-    Room ||--o{ Admission : "holds"
+
     Patient ||--o{ Prescription : "receives"
     Doctor ||--o{ Prescription : "writes"
-    Medicine ||--o{ Prescription : "listed in"
-    Patient ||--o{ Bill : "is billed"
-    Admission ||--o{ Bill : "billed for"
-    Appointment ||--o{ Bill : "billed for"
-    Bill ||--o{ Payment : "paid by"
-    Cashier ||--o{ Payment : "collects"
+    Appointment ||--o{ Prescription : "generates"
+    Prescription ||--|{ PrescriptionItem : "contains"
+    Medicine ||--o{ PrescriptionItem : "prescribed in"
 
-    Patient { int Patient_ID PK
-        int User_ID FK
-        string Name
-        int Age
-        string Gender
-        string Phone
-        string Address }
-    Doctor { int Doctor_ID PK
-        int Department_ID FK
-        string Name
-        string Specialization
-        string Phone
-        int Salary }
-    Department { int Department_ID PK
-        string Department_Name
-        string Location }
-    Appointment { int Appointment_ID PK
-        int Patient_ID FK
-        int Doctor_ID FK
-        date Appointment_Date
-        time Appointment_Time
-        string Status }
-    Room { int Room_ID PK
-        string Room_Number
-        string Room_Type
-        string Availability_Status }
-    Admission { int Admission_ID PK
-        int Patient_ID FK
-        int Doctor_ID FK
-        int Nurse_ID FK
-        int Room_ID FK
-        date Admission_Date
-        date Discharge_Date }
-    Prescription { int Prescription_ID PK
-        int Patient_ID FK
-        int Doctor_ID FK
-        int Medicine_ID FK
-        string Medicine_Name
-        string Dosage
-        string Instructions
-        date Prescription_Date }
-    Bill { int Bill_ID PK
-        int Patient_ID FK
-        int Admission_ID FK
-        int Appointment_ID FK
-        int Total_Amount
-        date Bill_Date }
-    Payment { int Payment_ID PK
-        int Bill_ID FK
-        int Cashier_ID FK
-        int Amount_Paid
-        date Payment_Date
-        string Payment_Method
-        string Payment_Status }
-    Nurse { int Nurse_ID PK
-        string Name
-        string Phone
-        string Gender
-        int Salary }
-    Medicine { int Medicine_ID PK
-        string Medicine_Name
-        int Price
-        int Stock_Quantity
-        date Expiry_Date }
-    Admin { int Admin_ID PK
-        string Name
-        string Phone
-        string Email
-        string Username
-        string Password }
-    Staff { int Staff_ID PK
-        string Name
-        string Phone
-        string Job_Role
-        int Salary }
-    Cashier { int Cashier_ID PK
-        string Name
-        string Phone
-        string Email
-        int Salary }
+    Patient ||--o{ Bill : "is billed"
+    Appointment ||--o{ Bill : "billed for"
+    Admission ||--o{ Bill : "billed for"
+    Bill ||--|{ BillItem : "contains"
+    Bill ||--o{ Payment : "paid by"
+    Staff ||--o{ Payment : "collected by cashier"
+
+    AUTH_USER {
+        int id PK
+        string username UK
+        string email
+        string password "PBKDF2 hashed"
+        string first_name
+        string last_name
+        bool is_superuser
+        bool is_staff
+        bool is_active
+    }
+    AdminProfile {
+        int id PK
+        int user_id FK "OneToOne"
+        string phone
+    }
+    PasswordResetChallenge {
+        int id PK
+        int user_id FK "OneToOne"
+        string otp_hash
+        datetime otp_expires_at
+        datetime resend_available_at
+        int failed_attempts
+        datetime verified_at
+        string reset_token_hash
+        datetime reset_token_expires_at
+    }
+    Department {
+        int id PK
+        string name UK
+        text description
+        string location
+        string phone
+        bool is_active
+    }
+    Patient {
+        int id PK
+        int user_id FK "nullable OneToOne"
+        string code UK
+        string first_name
+        string last_name
+        string gender
+        date date_of_birth
+        string phone
+        string email
+        text address
+        string blood_group
+        string emergency_contact_name
+        string emergency_contact_phone
+        text allergies
+        text medical_history
+    }
+    Doctor {
+        int id PK
+        int user_id FK "OneToOne"
+        int department_id FK "PROTECT"
+        string gender
+        string phone
+        string specialization
+        string qualification
+        int experience_years
+        decimal consultation_fee
+        decimal salary
+        string available_days
+    }
+    Nurse {
+        int id PK
+        int department_id FK "PROTECT"
+        string first_name
+        string last_name
+        string gender
+        string phone
+        string email
+        text address
+        string shift
+        decimal salary
+        date joining_date
+        bool is_active
+    }
+    Staff {
+        int id PK
+        int department_id FK "PROTECT"
+        string first_name
+        string last_name
+        string gender
+        string phone
+        string email
+        text address
+        string role "Cashier/Receptionist/etc."
+        decimal salary
+        date joining_date
+        bool is_active
+    }
+    Room {
+        int id PK
+        int department_id FK "PROTECT"
+        string room_number UK
+        string room_type
+        int floor
+        int capacity
+        decimal price_per_day
+        string status "Available/Occupied/Maintenance"
+        text description
+    }
+    Appointment {
+        int id PK
+        int patient_id FK "PROTECT"
+        int doctor_id FK "PROTECT"
+        date appointment_date
+        time appointment_time "unique active slot per doctor"
+        decimal consultation_fee
+        text reason
+        string status
+        text admin_remarks
+    }
+    Admission {
+        int id PK
+        int patient_id FK "PROTECT"
+        int room_id FK "PROTECT"
+        int doctor_id FK "PROTECT"
+        int nurse_id FK "SET_NULL"
+        datetime admission_date
+        datetime discharge_date
+        text reason
+        text diagnosis
+        string status
+        text notes
+    }
+    Medicine {
+        int id PK
+        string name
+        string generic_name
+        string category
+        string manufacturer
+        text description
+        decimal price
+        int quantity
+        int low_stock_threshold
+        date expiry_date
+        bool is_active
+    }
+    Prescription {
+        int id PK
+        int patient_id FK "PROTECT"
+        int doctor_id FK "PROTECT"
+        int appointment_id FK "SET_NULL"
+        text diagnosis
+        text notes
+    }
+    PrescriptionItem {
+        int id PK
+        int prescription_id FK "CASCADE"
+        int medicine_id FK "PROTECT"
+        string dosage
+        string frequency
+        int duration_days
+        int quantity
+        string instructions
+    }
+    Bill {
+        int id PK
+        string bill_number UK
+        int patient_id FK "PROTECT"
+        int appointment_id FK "SET_NULL"
+        int admission_id FK "SET_NULL"
+        string description
+        decimal subtotal
+        decimal discount
+        decimal tax
+        decimal total_amount
+        decimal paid_amount
+        string status
+        date due_date
+    }
+    BillItem {
+        int id PK
+        int bill_id FK "CASCADE"
+        string description
+        int quantity
+        decimal unit_price
+    }
+    Payment {
+        int id PK
+        int bill_id FK "PROTECT"
+        int received_by_id FK "SET_NULL"
+        int cashier_id FK "SET_NULL (role=Cashier)"
+        decimal amount
+        string method
+        date payment_date
+        string reference
+        string notes
+    }
+    ActivityLog {
+        int id PK
+        int user_id FK "SET_NULL"
+        string action
+        string entity
+        int entity_id
+        string description
+        datetime created_at
+    }
+    ContactMessage {
+        int id PK
+        string name
+        string email
+        string phone
+        string subject
+        text message
+        bool is_resolved
+        datetime created_at
+    }

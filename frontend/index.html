@@ -8,181 +8,151 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/home.css">
 </head>
-<body>
+<body class="home-page">
 <div class="utility">
   <div class="wrap">
-    <span>Emergency: +92 300 0000100 &nbsp; | &nbsp; Open 24/7</span>
-    <span>OPD: Mon–Sat 08:00 – 20:00 &nbsp; | &nbsp; Jail Road, Lahore</span>
+    <span>Emergency: +92 300 0000100 &nbsp;|&nbsp; Open 24/7</span>
+    <span>OPD: Mon–Sat 08:00 – 20:00 &nbsp;|&nbsp; Jail Road, Lahore</span>
   </div>
 </div>
 
-<header class="nav">
+<header class="nav home-nav">
   <div class="wrap">
     <a class="logo" href="index.html"><img src="images/logo.svg" alt="">MediCare</a>
     <nav class="menu">
       <a href="index.html" class="active">Home</a>
       <a href="pages/departments.html">Departments</a>
       <a href="pages/our-doctors.html">Doctors</a>
-      <a href="pages/book-appointment.html">Appointments</a>
       <a href="pages/contact.html">Contact</a>
     </nav>
     <div class="nav-buttons">
-      <a class="btn btn-outline" href="pages/login.html">Login</a>
-      <a class="btn" href="pages/book-appointment.html">Book appointment</a>
+      <a class="btn btn-light home-login-btn" href="pages/login.html">Login</a>
     </div>
   </div>
 </header>
 
-<section class="hero">
-  <div class="wrap">
-    <div>
+<section class="home-hero">
+  <div class="home-hero-bg" aria-hidden="true"></div>
+  <div class="home-hero-overlay" aria-hidden="true"></div>
+  <div class="wrap home-hero-inner">
+    <div class="home-hero-copy">
       <div class="badge-open"><span class="dot"></span>Open 24/7 — Multi-disciplinary care</div>
-      <h1>Your health, <span>in good hands.</span></h1>
+      <h1>Your health,<span>in good hands.</span></h1>
       <p>Patient-centered medical care, trusted specialists, modern diagnostics, and unified digital records in one place.</p>
-      <div class="hero-buttons">
-        <a class="btn" href="pages/book-appointment.html">Book appointment</a>
-        <a class="btn btn-light" href="pages/login.html">Portal login</a>
-      </div>
+      <a class="btn btn-light home-hero-cta" href="pages/login.html">Portal login</a>
     </div>
-    <div class="hero-media">
-      <img class="hero-photo" src="images/hospital-hero.jpg" alt="MediCare Hospital exterior">
-      <div class="hero-tag">
-        <span class="dot"></span>
-        <div>
-          <strong>24/7 Emergency &amp; OPD</strong>
-          <small>Trusted specialists &amp; inpatient care</small>
-        </div>
+    <div class="home-hero-tag">
+      <span class="dot"></span>
+      <div>
+        <strong>24/7 Emergency &amp; OPD</strong>
+        <small>Trusted specialists &amp; inpatient care</small>
       </div>
     </div>
   </div>
 </section>
 
-<div class="wrap">
-  <form class="card booking" action="pages/book-appointment.html" method="get">
-    <label class="field">Department
-      <select id="homepage-department" name="department"><option value="">All departments</option></select>
-    </label>
-    <label class="field">Doctor
-      <select id="homepage-doctor" name="doctor"><option value="">Any doctor</option></select>
-    </label>
-    <label class="field">Date <input id="homepage-date" name="date" type="date"></label>
-    <button class="btn" type="submit">Find a slot</button>
-  </form>
-
-  <div class="stats" id="public-stats">
-    <div class="stat c-teal"><strong data-stat="doctors">—</strong><span>Specialist doctors</span></div>
-    <div class="stat c-blue"><strong data-stat="rooms">—</strong><span>Hospital rooms</span></div>
-    <div class="stat c-orange"><strong>24/7</strong><span>Emergency care</span></div>
-    <div class="stat c-purple"><strong data-stat="departments">—</strong><span>Clinical specialities</span></div>
+<section class="home-stats-band" aria-label="Hospital highlights">
+  <div class="wrap home-stats" id="public-stats">
+    <div class="home-stat"><strong data-stat="doctors">—</strong><span>Specialist doctors</span></div>
+    <div class="home-stat"><strong data-stat="rooms">—</strong><span>Hospital rooms</span></div>
+    <div class="home-stat"><strong>24/7</strong><span>Emergency care</span></div>
+    <div class="home-stat"><strong data-stat="departments">—</strong><span>Clinical specialities</span></div>
   </div>
+</section>
 
-  <section class="block about-hospital" id="about">
-    <div class="about-grid">
-      <div class="about-photo-wrap">
-        <img src="images/hospital-hero.jpg" alt="MediCare Hospital building">
+<div class="wrap home-sections">
+  <section class="home-block home-about" id="about">
+    <div class="home-about-grid">
+      <div class="home-about-photo">
+        <img src="images/about-hospital.jpg" alt="MediCare Hospital reception lobby" onerror="this.onerror=null;this.src='images/hospital-hero.jpg';">
       </div>
-      <div>
-        <span class="eyebrow">About MediCare Hospital</span>
-        <h2>A multi-disciplinary hospital built around patient care</h2>
-        <p class="about-lead">MediCare brings together experienced physicians, modern clinical departments, inpatient wards, and digital health records under one roof.</p>
-        <p class="about-copy">From routine outpatient consultations and emergency stabilization to inpatient admissions, prescriptions, and transparent billing, every department coordinates through a single unified hospital system.</p>
-        <div class="about-actions">
+      <div class="home-about-body">
+        <h2>About MediCare Hospital</h2>
+        <h3>A multi-disciplinary hospital built around patient care</h3>
+        <p>Patient-centered medical care, trusted specialists, modern diagnostics, and unified digital records in one place.</p>
+        <div class="home-about-actions">
           <a class="btn" href="pages/departments.html">Explore departments</a>
-          <a class="btn btn-outline" href="pages/contact.html">Contact hospital</a>
+          <a class="btn btn-light" href="pages/contact.html">Contact hospital</a>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="block" id="departments">
-    <div class="section-head">
+  <section class="home-block" id="departments">
+    <div class="home-section-head">
       <div>
-        <span class="eyebrow">Clinical specialities</span>
-        <h2>Expert care across every department</h2>
-        <p class="sub">Specialist teams coordinated for outpatient and inpatient care.</p>
+        <h2>Clinical specialities</h2>
+        <p class="sub">Expert care across every department</p>
       </div>
-      <a class="btn btn-outline" href="pages/departments.html">All departments</a>
+      <a class="home-more-link" href="pages/departments.html">All departments &rsaquo;</a>
     </div>
-    <div class="grid-4" id="homepage-departments-grid">
+    <div class="home-dept-grid" id="homepage-departments-grid">
       <p>Loading departments…</p>
     </div>
   </section>
 
-  <section class="block" id="services">
-    <div class="section-head">
+  <section class="home-block" id="services">
+    <div class="home-section-head">
       <div>
-        <span class="eyebrow">Services &amp; facilities</span>
-        <h2>Critical care, comfort and diagnostics</h2>
-        <p class="sub">Round-the-clock clinical support and diagnostic capabilities.</p>
+        <h2>Services &amp; facilities</h2>
+        <p class="sub">Critical care, comfort and diagnostics</p>
       </div>
-      <a class="btn btn-outline" href="pages/book-appointment.html">Schedule a visit</a>
     </div>
-    <div class="grid-3">
-      <article class="card facility c-blue">
-        <h3>Emergency &amp; Trauma Care</h3>
-        <p>24/7 emergency observation bays, rapid triage, and immediate specialist coordination for urgent medical situations.</p>
-      </article>
-      <article class="card facility c-teal">
-        <h3>Intensive Care &amp; Inpatient Wards</h3>
-        <p>Dedicated ICU, private, semi-private, and general rooms managed with real-time bed availability and nursing care.</p>
-      </article>
-      <article class="card facility c-orange">
-        <h3>In-House Pharmacy &amp; Prescriptions</h3>
-        <p>Digital prescriptions linked directly to doctor consultations with monitored medicine stock and clear dosage instructions.</p>
-      </article>
+    <div class="home-services-row">
+      <article class="home-service-card"><h3>Emergency &amp; Trauma Care</h3></article>
+      <article class="home-service-card"><h3>Intensive Care &amp; Inpatient Wards</h3></article>
+      <article class="home-service-card"><h3>In-House Pharmacy &amp; Prescriptions</h3></article>
     </div>
-    <div class="card diag-bar">
-      <strong>Diagnostic &amp; Clinical Support:</strong>
-      <div class="diag-pills">
-        <span>Pathology Lab</span>
-        <span>Radiology &amp; X-Ray</span>
-        <span>Ultrasound</span>
-        <span>Cardiac Monitoring (ECG)</span>
-        <span>Outpatient Clinics</span>
-      </div>
+    <div class="home-diag-pills">
+      <span>Pathology Lab</span>
+      <span>Radiology &amp; X-Ray</span>
+      <span>Ultrasound</span>
+      <span>Cardiac Monitoring (ECG)</span>
+      <span>Outpatient Clinics</span>
     </div>
   </section>
 
-  <section class="block" id="consultants">
-    <div class="section-head">
+  <section class="home-block" id="consultants">
+    <div class="home-section-head">
       <div>
-        <span class="eyebrow">Our consultants</span>
-        <h2>Meet the doctors leading our care</h2>
-        <p class="sub">Find a specialist and book an available slot online.</p>
+        <h2>Our consultants</h2>
+        <p class="sub">Meet the doctors leading our care</p>
       </div>
-      <div class="consultants-tools">
+      <div class="home-consultants-tools">
         <input type="search" id="homepage-doctor-search" placeholder="Search doctors or specialty…" aria-label="Search doctors">
-        <a class="btn btn-outline" href="pages/our-doctors.html">View all doctors</a>
+        <a class="home-more-link" href="pages/our-doctors.html">View all doctors &rsaquo;</a>
       </div>
     </div>
-    <div class="doctor-list" id="homepage-doctors-grid">
+    <div class="home-doctors-grid" id="homepage-doctors-grid">
       <p>Loading doctors…</p>
     </div>
   </section>
 
-  <section class="block">
-    <span class="eyebrow">Patient portal &amp; booking</span>
-    <h2>How MediCare works</h2>
-    <div class="grid-3">
-      <div class="card step c-blue"><b>1</b><div><h3>Register</h3><p>Create your patient portal account online or ask reception to link your patient record.</p></div></div>
-      <div class="card step c-teal"><b>2</b><div><h3>Book</h3><p>Pick a department, doctor, date and real-time available slot that suits your schedule.</p></div></div>
-      <div class="card step c-orange"><b>3</b><div><h3>Track Care</h3><p>Check your appointment status, hospital bills, and digital prescriptions anytime.</p></div></div>
+  <section class="home-block home-steps-section">
+    <div class="home-section-head">
+      <div>
+        <h2>Patient portal</h2>
+        <p class="sub">How MediCare works</p>
+      </div>
     </div>
-  </section>
-
-  <section class="urgent">
-    <div>
-      <h2>Need urgent medical attention or assistance?</h2>
-      <p>Our emergency reception and clinical team are available 24 hours a day at Jail Road, Lahore.</p>
-    </div>
-    <div class="urgent-actions">
-      <a class="btn" href="tel:+923000000100">Call +92 300 0000100</a>
-      <a class="btn btn-outline-light" href="pages/contact.html">Contact us</a>
+    <div class="home-steps-row">
+      <a class="home-step" href="pages/patient-register.html"><b>1</b><span>Register</span></a>
+      <a class="home-step" href="pages/login.html"><b>2</b><span>Track Care</span></a>
     </div>
   </section>
 </div>
 
-<footer id="contact">
+<section class="home-urgent-band">
+  <div class="wrap home-urgent-inner">
+    <h2>Need urgent medical attention or assistance?</h2>
+    <div class="home-urgent-actions">
+      <a class="btn btn-urgent-primary" href="tel:+923000000100">Call +92 300 0000100</a>
+      <a class="btn btn-urgent-outline" href="pages/contact.html">Contact us</a>
+    </div>
+  </div>
+</section>
+
+<footer class="home-footer" id="contact">
   <div class="wrap">
     <div>
       <div class="logo"><img src="images/logo.svg" alt="">MediCare</div>
@@ -199,7 +169,6 @@
     <div>
       <h4>Patients &amp; Portal</h4>
       <ul>
-        <li><a href="pages/book-appointment.html">Book appointment</a></li>
         <li><a href="pages/login.html">Portal login</a></li>
         <li><a href="pages/patient-register.html">Patient registration</a></li>
       </ul>
@@ -216,6 +185,7 @@
     <p class="copy">Copyright 2026 MediCare. All rights reserved.</p>
   </div>
 </footer>
-<script src="js/api.js"></script><script src="js/public-doctors.js"></script>
+<script src="js/api.js"></script>
+<script src="js/public-doctors.js"></script>
 </body>
 </html>
